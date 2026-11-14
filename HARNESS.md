@@ -40,6 +40,7 @@ the universal classification — if they drift, that file wins):
 | "write the PRD" → "break it into tickets" | `write-a-prd` → `prd-to-issues` (Beads: `bd ready` = the frontier) |
 | "build 〈one ticket〉" | one worker, test-first (`tdd`) — most asks need exactly one agent |
 | "use the orchestrator: build 〈these tickets〉" | classify type → route → managed fleet (worktrees, ledger, gates) |
+| "goldfish-review 〈spec / design doc〉" | `goldfish-review` — readers that see ONLY the doc (never the transcript): comprehension → critique → readiness; you triage the findings ledger until two clean rounds |
 | "review this 〈diff / design / release〉" | the matching read-only reviewer, verdict only |
 | "research 〈question / library〉" | `debug-research` — verdict with citations |
 | "how does 〈X〉 reach 〈Y〉" | `code-searcher` / `graphify` |
@@ -114,9 +115,12 @@ a cited § when a decision is expensive to reverse.)
 | `wait-what` | User-invoked: "re-pitch that in plain English" when an answer doesn't land |
 | `evolve-harness` | Grow the harness itself — new skill/rule from a repeated correction, **human-gated** |
 | `setup-harness` | Per-project first pass: context (AGENTS.md + CLAUDE.md + docs), gate + CI, tracker, config doc — no installer script |
+| `goldfish-review` | Fresh-context review of a written spec/design doc before tickets (Elephant-Goldfish): comprehension → critique → readiness → resolve |
+| `drift-report` | Are the design docs still true? Divergences between `docs/design/` and the code, as tickets |
+| `home-repo` | Many repos: one home repo with shared skills + pointers to the rest; setup interview + operating rules |
 
 **Subagents** (own context window)
-`orchestrator` (the manager — spawns the fleet, backed by the deterministic `orchestrator_engine/`) · `code-searcher` · `test-writer` · `design-reviewer` · `debug-research` · `security-reviewer` · `deploy-reviewer` · `premise-reviewer` · `trend-scout` · `implementer` (+ `frontend-` / `backend-` variants) — organized in `agents/` by department: orchestration · engineering · qa · review · research
+`orchestrator` (the manager — spawns the fleet, backed by the deterministic `orchestrator_engine/`) · `code-searcher` · `test-writer` · `design-reviewer` · `debug-research` · `security-reviewer` · `deploy-reviewer` · `premise-reviewer` · `comprehension-reviewer` · `implementation-readiness-reviewer` · `trend-scout` · `implementer` (+ `frontend-` / `backend-` variants) — organized in `agents/` by department: orchestration · engineering · qa · review · research
 
 **Docs** — steering doc (always-on) + architecture patterns (compressed 14% + full KB)
 

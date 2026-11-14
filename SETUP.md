@@ -9,7 +9,10 @@
 2. **New / existing project** → §0 install paths, then §1 wizard (or the
    `setup-harness` skill from inside the project) → fill Commands → §3
    security → §6 verify it actually loads.
-3. **Daily use** → you don't read this file; see "How to use it" in
+3. **Many repos, one team** → the `home-repo` skill: one repo that holds the
+   shared skills + settings (via `install.sh`) and points at the rest; agents
+   run from it. Stacks on §0's per-machine link, doesn't replace it.
+4. **Daily use** → you don't read this file; see "How to use it" in
    [`HARNESS.md`](./HARNESS.md) — say what you want, the routing does the rest.
 
 Work top to bottom for journey 2. Should take ~20 minutes. **Steps 1–3 are the

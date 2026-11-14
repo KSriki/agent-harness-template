@@ -81,7 +81,10 @@ repo/
 │   ├── writing-for-agents/      #   ← the craft of agent-facing docs (pointers, pruning)
 │   ├── wait-what/               #   ← user-invoked: re-pitch the last answer plainly
 │   ├── evolve-harness/          #   ← grow the harness itself (human-gated)
-│   └── setup-harness/           #   ← per-project first pass: context + gate + CI + tracker + config doc
+│   ├── setup-harness/           #   ← per-project first pass: context + gate + CI + tracker + config doc
+│   ├── goldfish-review/         #   ← fresh-context review of a WRITTEN spec before tickets (EGM)
+│   ├── drift-report/            #   ← design docs vs live code: divergences only → tickets
+│   └── home-repo/               #   ← one repo with shared skills + pointers to every other repo
 │
 ├── agents/                      # TIER 4 — delegated, own context (departments)
 │   ├── README.md                #   when to delegate · model routing · frontmatter guide
@@ -98,8 +101,10 @@ repo/
 │   │   ├── security-reviewer.md #   egress, injection, supply chain
 │   │   ├── design-reviewer.md   #   finds what's over-built
 │   │   ├── deploy-reviewer.md   #   ship gate: rollback/migration/blast radius
-│   │   └── premise-reviewer.md  #   premise gate: outside view, kill criteria
-│   │                            #   (has network, unlike its siblings — verdict-only quarantine)
+│   │   ├── premise-reviewer.md  #   premise gate: outside view, kill criteria
+│   │   │                        #   (has network, unlike its siblings — verdict-only quarantine)
+│   │   ├── comprehension-reviewer.md         # goldfish: doc ONLY, paraphrase back (sonnet)
+│   │   └── implementation-readiness-reviewer.md  # goldfish: plan vs live repo, READY/NOT READY
 │   └── research/                #   context firewalls for untrusted input
 │       ├── code-searcher.md     #   read-only, huge input → tiny output
 │       ├── debug-research.md    #   external research → verdicts

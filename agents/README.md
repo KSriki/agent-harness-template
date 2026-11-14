@@ -139,6 +139,8 @@ harness**; an agent that skips permission checks is outside the guardrail model.
 | `review/security-reviewer.md` | Adversarial BLOCK/ALLOW review: egress, injection, supply chain, insecure patterns |
 | `review/deploy-reviewer.md` | Adversarial BLOCK/ALLOW review of a **ship**: rollback, migration safety, blast radius, contract compat, data safety |
 | `review/premise-reviewer.md` | Adversarial PROCEED/RETHINK review of a **premise** ("should this exist?"): outside-view disconfirming research with provenance-tiered sources; proposes kill criteria; human can override with a recorded bet. Dispatched by `grill-me` Round 0 |
+| `review/comprehension-reviewer.md` | Fresh-context **naive reader** of a spec/design doc: paraphrases it back, flags undefined terms and gaps. Doc ONLY (Read, sonnet — a tier below the drafter on purpose). Dispatched by `goldfish-review` Stage 1 |
+| `review/implementation-readiness-reviewer.md` | READY/NOT READY verdict on a plan **against the live repo**: every cited path/symbol grepped, every step testable for "could a worker code this without a design decision?". Dispatched by `goldfish-review` Stage 3 |
 | `research/trend-scout.md` | Periodic ecosystem/harness-practice survey → ranked **proposals** for `evolve-harness`. Read-untrusted-only, **propose-never-apply** |
 | `engineering/implementer.md` | Worktree-isolated worker: builds one owned slice in a parallel fan-out (`orchestrate-agents`), returns a branch + summary. **Never merges/deploys**. The DEFAULT for mixed/unclear slices |
 | `engineering/frontend-implementer.md` | `implementer` specialized for UI slices: React+TS idiom, local-first state, behavior-through-the-rendered-interface tests, a11y as correctness |

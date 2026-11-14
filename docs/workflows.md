@@ -1,7 +1,7 @@
 ---
 doc: workflows
-version: 1.0.0
-updated: 2026-08-18
+version: 1.1.0
+updated: 2026-11-13
 status: active
 source: docs/agents/work-types.md (taxonomy) + agents/orchestration/orchestrator.md (the 12-step spine)
 derivation: diagrams over the canonical files — pictures, not a second source of truth
@@ -39,11 +39,30 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    A["'Add 〈feature〉'"] --> G["grill-me<br/>(premise gate; if scope fuzzy)"] --> P["PRD-lite<br/>(write-a-prd)"] --> T["prd-to-issues<br/>(tracer bullets + edges)"] --> B["build test-first<br/>(1–3 workers, tdd)"] --> R["review-pr"] --> M["merge-validate<br/>gate full"] --> SHIP["ship (ci-cd)"]
+    A["'Add 〈feature〉'"] --> G["grill-me<br/>(premise gate; if scope fuzzy)"] --> P["PRD-lite<br/>(write-a-prd)"] --> GR["goldfish-review<br/>(fresh-context readers; if non-trivial)"] --> T["prd-to-issues<br/>(tracer bullets + edges)"] --> B["build test-first<br/>(1–3 workers, tdd)"] --> R["review-pr"] --> M["merge-validate<br/>gate full"] --> SHIP["ship (ci-cd)"]
 ```
 
 Small, well-understood feature? Skip straight from the ask to build — the
 pipeline is for non-trivial work (the escape valve).
+
+## Goldfish review — fresh eyes on the written spec
+
+```mermaid
+flowchart LR
+    DOC["spec / design doc"] --> S1["Stage 1<br/>comprehension-reviewer<br/>(doc ONLY, sonnet)"]
+    S1 -->|clean| S2["Stage 2<br/>design-reviewer<br/>(+ security-reviewer at a trust boundary)"]
+    S1 -->|clean| S3["Stage 3<br/>implementation-readiness-reviewer<br/>(doc + live repo)"]
+    S1 -->|blockers| RES
+    S2 --> RES["elephant resolves:<br/>FIX · CONTEST · ESCALATE · DECLINE"]
+    S3 --> RES
+    RES --> H{{"HUMAN triages<br/>the ledger"}} --> AGAIN{"two clean<br/>rounds?"}
+    AGAIN -->|"no (≤ 5)"| S1
+    AGAIN -->|yes| T["prd-to-issues"]
+```
+
+The session that wrote the doc holds everything the doc forgot to say, so it
+reads the doc as complete. Reviewers get **the file path and nothing else** —
+what they cannot follow, the implementer cannot either.
 
 ## Fix a bug (Type B) — and the hotfix variant
 
@@ -86,5 +105,6 @@ edit hook, stop hook, CI. Coverage is a floor set at honest reality and raised
 by tickets, never gamed.
 
 Changelog:
+- 2026-11-13 — 1.1.0: goldfish-review node in the feature path + its own diagram.
 - 2026-08-18 — 1.0.0: initial — spine + the four most-asked paths (feature,
   bug/hotfix, architecture, testing).

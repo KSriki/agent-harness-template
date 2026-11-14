@@ -216,6 +216,9 @@ Skills load on demand; you do not need to read them until the task matches.
 | `evolve-harness` | Turning a repeated correction / researched practice into a **human-gated** harness change |
 | `setup-harness` | Per-project first pass: scaffold context (AGENTS.md + CLAUDE.md + docs), gate + CI, tracker, config doc |
 | `harness-help` | "Where do I add a rule / change the gate / customize X?" — routes to the file + section |
+| `goldfish-review` | Fresh-context review of a WRITTEN spec/design doc before tickets: comprehension → critique → readiness, findings resolved with the human |
+| `drift-report` | Check `docs/design/` (or any doc set) against the live code; divergences only → tickets |
+| `home-repo` | One repo holding shared skills/steering that points at the other repos; set it up or operate from it |
 | 〈`…`〉 | 〈…〉 |
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->

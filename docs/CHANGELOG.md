@@ -1,5 +1,50 @@
 # Context Changelog
 
+## 2026-11-13
+
+- **Elephant-Goldfish design review + Home Repo** (MINOR — additive; no hook
+  JSON change, no re-install needed). Trigger: the human trialled Google's
+  Elephant-Goldfish Model plugin (2 agents + 1 skill) on a work machine and
+  asked for the loop here; Matt Pocock's Home Repo pattern matched the
+  standing goal of one central skills repo. Provenance: `google/elephant-goldfish-model`
+  (Apache-2.0; opensource.googleblog.com, Oct 2026), aihero.dev
+  "The Home Repo Pattern" + video `hWe-j78vNpc`. **Nothing vendored** — all
+  files rewritten in house style on this repo's existing reviewers; no
+  dependency installed; no governing file (guardrails, steering doc) touched.
+  - `skills/goldfish-review/` — NEW. Fresh-context review of a WRITTEN spec /
+    design doc before tickets: Stage 1 `comprehension-reviewer` (doc only) →
+    Stage 2 `design-reviewer` (+ `security-reviewer` at a trust boundary) ∥
+    Stage 3 `implementation-readiness-reviewer` → resolve in-thread
+    (FIX / CONTEST / ESCALATE / DECLINE, human triages a ledger beside the doc)
+    → converge on two clean rounds, cap 5. Sits between `write-a-prd` /
+    `write-design-doc` and `prd-to-issues`. **Reuses** `design-reviewer` and
+    `security-reviewer` rather than porting EGM's design_critic/zoom_out
+    (overlap with the rung/cross-cutting review already here).
+  - `agents/review/comprehension-reviewer.md` — NEW (Read only, **sonnet** on
+    purpose: a tier below the drafter — if it can't follow the doc, the worker
+    can't either; decorrelates reader from writer). Paraphrase-first contract.
+  - `agents/review/implementation-readiness-reviewer.md` — NEW (Read/Grep/Glob,
+    opus). Merges EGM's implementation_readiness + codebase_details: every
+    cited path/symbol grepped, "could a worker code this without a design
+    decision?", test per step, write boundary, AGENTS.md rule violations.
+  - `skills/drift-report/` — NEW. `docs/design/` vs live code, divergences
+    only, one bead per human ruling (update-doc vs fix-code). Never edits.
+  - `skills/home-repo/` — NEW. Pocock's Home Repo pattern on top of this
+    harness: per-machine link (personal) + per-team home repo (shared, via
+    `install.sh`, committed); pointer convention with clone-if-missing and
+    worktrees; 4-step human-gated setup interview in `grill-me` rounds.
+  - Indexes: `AGENTS.md` skills table, `agents/README.md`, `HARNESS.md`,
+    `ARCHITECTURE.md`, `docs/agents/work-types.md` (1.1.0: **Spec review** row),
+    `docs/workflows.md` (1.1.0: node + diagram), `SETUP.md` journey 3,
+    `orchestrator_engine/models.py` DEFAULTS.
+  - **Deliberately not ported:** `egm-brainstorm` (≈ `grill-me`), `egm-draft`
+    (≈ `write-design-doc`), `egm-bootstrap` (README-per-directory generator —
+    no named failure here yet; `graphify` covers the map), `structural`/`style`
+    reviewers (formatting — a linter's job, not a model's).
+  - **Proposed, not applied (human-only files):** steering doc §4.5 and
+    `gates/global-CLAUDE.md` SDLC line could read `grill-me → write-a-prd →
+    goldfish-review → prd-to-issues`. Wording in the PR description.
+
 ## 2026-09-26
 
 - **Enforcement hooks** (MINOR — additive; **re-run `python3 init.py

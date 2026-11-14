@@ -1,7 +1,7 @@
 ---
 doc: work-types
-version: 1.0.0
-updated: 2026-08-18
+version: 1.1.0
+updated: 2026-11-13
 status: active
 source: agents/orchestration/orchestrator.md routing table (extracted to single source)
 derivation: moved-verbatim, then owned here
@@ -41,6 +41,7 @@ review_after: 2026-11-18
 | "Pay down debt" | **C — Debt** | `improve-codebase-architecture` → pick → build | ONE worker per picked item | picked item landed, gate green |
 | "Plan the sprint" | **Sprint planning** | compose next sprint from the work graph: 60% features · 20% bugs · 15% debt · 5% maintenance | no dispatch — planning only | sprint manifest written |
 | "Review 〈diff / design / release〉" | **Judge** | no pipeline — a VERDICT | the matching read-only reviewer: `security-reviewer` / `design-reviewer` / `deploy-reviewer` | verdict delivered with reasons |
+| "Goldfish-review 〈spec / design doc〉" · "is this ready to implement" | **Spec review** | `goldfish-review` loop: comprehension → critique → readiness → resolve, until two clean rounds | fresh-context reviewers given the DOC ONLY: `comprehension-reviewer` → `design-reviewer` (+`security-reviewer` at a trust boundary) ∥ `implementation-readiness-reviewer`; the elephant (main thread) resolves | ledger converged (or cap/churn ruled on by the human); doc carries its `Reviewed:` line → `prd-to-issues` |
 | "Research 〈question / library〉" | **Research** | verdict with citations | `debug-research` (ecosystem drift → `trend-scout`) | version-checked verdict, sources named |
 | "Score / eval 〈outputs〉" | **Evaluation** | `eval-harness` procedure | LLM-as-judge — judge model ≠ producer model | scores + rubric recorded |
 | "Where is / how does 〈X〉 reach 〈Y〉" | **Locate / trace** | answer only | `code-searcher` · `graphify` query if a graph exists | the answer, with locations |
@@ -64,6 +65,9 @@ review_after: 2026-11-18
   the human mirror of this file; if they drift, THIS file wins.
 
 Changelog:
+- 2026-11-13 — 1.1.0 (MINOR): **Spec review** row — the Elephant-Goldfish loop
+  (`goldfish-review`) between PRD/design doc and tickets; fresh-context reviewers
+  get the document only.
 - 2026-08-18 — 1.0.0: extracted verbatim from the orchestrator's routing table
   into the universal single source (example-harness `rules/work-types.md`
   pattern, adapted to this repo's doc tiers).

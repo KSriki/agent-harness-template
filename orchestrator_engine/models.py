@@ -21,6 +21,8 @@ DEFAULTS = {
     "design-reviewer": "opus",
     "deploy-reviewer": "opus",
     "premise-reviewer": "opus",
+    "comprehension-reviewer": "sonnet",
+    "implementation-readiness-reviewer": "opus",
     "debug-research": "opus",
     "trend-scout": "opus",
 }
