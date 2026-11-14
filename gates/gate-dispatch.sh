@@ -20,6 +20,23 @@ except Exception: print('')" 2>/dev/null
 
 CWD="$(json_field cwd)"
 [ -z "$CWD" ] && CWD="$PWD"
+
+# The gate belongs to the repo that OWNS the edited file, not to the session's
+# cwd. A home-repo session (skills/home-repo) edits child repos from elsewhere;
+# resolving by cwd ran the home gate against a child's edit — or none at all.
+# Fast mode carries tool_input.file_path; full mode (Stop) has no file → cwd.
+FILE="$(printf '%s' "$INPUT" | python3 -c "import json,sys
+try: print((json.load(sys.stdin).get('tool_input') or {}).get('file_path',''))
+except Exception: print('')" 2>/dev/null)"
+if [ -n "$FILE" ]; then
+  case "$FILE" in /*) ;; *) FILE="$CWD/$FILE" ;; esac
+  DIR="$(dirname "$FILE")"
+  while [ ! -d "$DIR" ] && [ "$DIR" != "/" ]; do DIR="$(dirname "$DIR")"; done  # Write may create dirs
+  ROOT="$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+  # Inside a repo → that repo decides (no gate there = nothing to enforce; never
+  # fall through to a different repo's gate). Outside any repo → cwd fallback.
+  [ -n "$ROOT" ] && CWD="$ROOT"
+fi
 GATE="$CWD/.claude/gate.sh"
 
 # Opt-in per project: no gate script (or not executable) → nothing to enforce here.

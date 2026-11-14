@@ -1,5 +1,21 @@
 # Context Changelog
 
+## 2026-11-14
+
+- **`gates/gate-dispatch.sh` resolves the gate from the EDITED file's repo**
+  (PATCH for existing single-repo projects — same behaviour; MINOR for
+  home-repo sessions — enforcement they did not have). No hook JSON change:
+  the dispatcher is resolved through the skills symlink at runtime, so
+  `git pull` in the install clone is the whole update. Trigger: reviewing the
+  `home-repo` skill against the enforcement layer showed the hook read only
+  the session cwd, so a child repo edited from a home repo ran the home gate or
+  none. Fast mode now takes `tool_input.file_path` → `git rev-parse
+  --show-toplevel`; inside a repo that repo decides (no gate there = no-op,
+  never another repo's gate); no path (Stop) or outside any repo → cwd.
+  Known limit recorded in `gates/README.md`: the Stop hook still runs only the
+  cwd's full gate; CI covers the child's PR. Tests:
+  `gates/tests/test_gate_dispatch.py`. Bead agent-harness-template-amv.
+
 ## 2026-11-13
 
 - **Elephant-Goldfish design review + Home Repo** (MINOR — additive; no hook

@@ -73,7 +73,12 @@ is a dependency decision (guardrail 3).
 - `pre_tool_guard.py` — the global PreToolUse guard (above). Tests: `gates/tests/`.
 - `secret_scan.py` — the gate's secret check (above); copy to `<project>/.claude/`.
 - `gate-dispatch.sh` — the global hook target. Reads the hook JSON, delegates to the
-  project's `.claude/gate.sh`. No project file → exits 0 silently.
+  `.claude/gate.sh` of **the repo that owns the edited file** (`tool_input.file_path`
+  → `git rev-parse --show-toplevel`), so a home-repo session editing a child repo
+  runs the *child's* gate. No file path (the Stop hook) or a file outside any repo
+  → the session cwd. No gate file → exits 0 silently. Known limit: the Stop hook
+  runs only the cwd's full gate; child repos edited from a home repo get their
+  full gate from CI on the PR.
 - `gate.sh.template` — copy to `<project>/.claude/gate.sh`, fill the 〈slots〉, `chmod +x`.
   **This one file is the single source of truth for "done"** — hooks and CI both run it.
 - `settings-hooks.json` — the snippet `init.py --install-hooks` merges into
