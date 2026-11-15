@@ -29,7 +29,7 @@ skill routes you to the right pattern and the right depth of reading.
 
 1. **`docs/architecture-patterns.md`** — compressed agent reference. Decision rules
    and triggers. **Read this first.** It covers most decisions.
-2. **The full KB** (`docs/architecture-patterns-FULL-KB.md`, ~1,800
+2. **The full KB** (`docs/architecture-patterns-FULL-KB.md`, ~2,100
    lines) — the depth. **Open it at the cited § when the penalty for being wrong is
    high.**
 

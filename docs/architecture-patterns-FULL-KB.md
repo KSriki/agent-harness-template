@@ -1,11 +1,11 @@
 ---
 doc: architecture-patterns-FULL-KB
-version: 1.0.0
-updated: 2026-08-17
+version: 1.1.0
+updated: 2026-11-14
 status: active
 source: claude-project:AI Architecture/software-architecture-patterns-knowledge-base.md
 source_version: 1.0.0
-derivation: verbatim
+derivation: verbatim + in-repo extensions (§2B, §3A, §4A, §5B, §9A added 2026-11-14 — this copy now leads the Claude-project copy)
 load: reference-only        # see the read guard below
 review_after: 2026-11-17
 ---
@@ -14,7 +14,7 @@ review_after: 2026-11-17
 
 > ## 🛑 DO NOT READ THIS FILE WHOLE
 >
-> ~1,800 lines. Reading it entirely spends the context budget the four-tier system
+> ~2,100 lines. Reading it entirely spends the context budget the four-tier system
 > exists to protect, and dilutes the always-on rules for the rest of the session.
 >
 > **Correct use:** `docs/architecture-patterns.md` cites a §. Open **that § only** —
@@ -41,7 +41,7 @@ Organized by **category**, not alphabetically. Each pattern has the same five th
 4. **Watch out for** — the failure mode that bites you in production
 5. **Cross-refs** — where it connects to the agentic doc or to other patterns here
 
-Source index is at the bottom (§12). The 14 patterns from Red Hat's reference list are all here; extensions are flagged inline where they're additions to that list. Deep-dive sections use letter suffixes to keep numbering stable: **§0.8** (Paradigm Choice: OO/FP/Hybrid), **§1A** (Domain-Driven Design + Hexagonal in depth), **§1B** (Testability & Test Architecture), **§2A** (Hosting & Scaling), **§5A** (Security Architecture & Access Control). **§11A** is a quick-reference catalog of GoF design patterns.
+Source index is at the bottom (§12). The 14 patterns from Red Hat's reference list are all here; extensions are flagged inline where they're additions to that list. Deep-dive sections use letter suffixes to keep numbering stable: **§0.8** (Paradigm Choice: OO/FP/Hybrid), **§1A** (Domain-Driven Design + Hexagonal in depth), **§1B** (Testability & Test Architecture), **§2A** (Hosting & Scaling), **§5A** (Security Architecture & Access Control). **§11A** is a quick-reference catalog of GoF design patterns. Added 2026-11-14 from a measured/worked-example corpus (see §12, source 30): **§2B** (capacity numbers and napkin math), **§3A** (data-access patterns that bite), **§4A** (async and real-time shapes), **§5B** (failure stories → rules), **§9A** (worked-examples catalog).
 
 ---
 
@@ -941,6 +941,102 @@ Steady-state production traffic usually justifies reservation; bursty or experim
 
 ---
 
+## 2B. Capacity: Napkin Math and Measured Single-Box Ceilings
+
+§2A says *scale up before you scale out*. This section puts numbers on it — first the arithmetic you do before drawing any box, then what one cheap machine actually sustains when measured rather than guessed. Steering §6 says "measure, don't guess"; this is the measured baseline to reason from.
+
+> **Provenance.** The measurements here are paraphrased from Arjay's (`@arjay_the_dev`) 2025–2026 load-test series: a $12/month DigitalOcean droplet (1 shared vCPU, 2 GB RAM, 50 GB SSD), k6 virtual users each issuing ~0.1 req/s with think time, a pass bar of **p95 < 500 ms · p99 < 1 s · errors < 1 % sustained 5 min**, seed data of ~50k users / 500k posts / 2M likes, default framework configs, no ORM, no cache unless stated. They are **his** numbers on **his** box: treat them as order-of-magnitude anchors and the *shape* of the curve, never as a spec. Re-measure on your own hardware before a decision rests on them.
+
+### 2B.1 Constants worth memorizing
+
+| Quantity | Round number | Use |
+|---|---|---|
+| Seconds per day | 86,400 ≈ **10⁵** | daily volume → per-second rate |
+| 1M requests/day | ≈ **12 req/s** average | 10M ≈ 120 · 100M ≈ 1,200 · 1B ≈ 12,000 |
+| RAM access | ~100 ns | why in-memory beats disk by 10³ |
+| SSD access | ~100 µs | |
+| Cross-continent round trip | ~150 ms | why a CDN edge exists |
+| 99.9 % | ≈ 9 h downtime / year | |
+| 99.99 % | ≈ 52 min / year | what the big clouds promise — **HA is not zero downtime** |
+| 99.999 % | ≈ 5 min / year | needs redundant regions, not a bigger SLA |
+| Users will wait | ~2–3 s for a page | past that, they leave |
+| Target utilization | **70–80 %**, never 100 % | headroom for the spike and the deploy |
+
+**Availabilities multiply down, not up.** API Gateway 99.95 % × Lambda 99.95 % × DynamoDB 99.99 % ≈ **99.89 %** for the chain. Five nines came only from a second region with failover.
+
+### 2B.2 The napkin-math chain (do it before the boxes)
+
+```
+DAU × requests/user/day  ÷ 10⁵ s/day      = average req/s
+average × peak multiplier (2–10×)          = peak req/s        ← provision for THIS
+peak ÷ (server capacity × 0.7)             = app servers
+peak × read ratio × (1 − cache hit rate)   = reads reaching the DB
+peak × write ratio ÷ per-shard write cap   = shards  (× replicas/shard = DB nodes)
+new bytes/day × replication × retention    = storage
+```
+
+Worked, end to end (his example): 13M DAU × 200 req/user/day = 2.8B/day ≈ 32k req/s average; ×10 peak = 320k req/s; ÷ 700 req/s per server ≈ **~460 servers**. Reads 95 % ≈ 300k req/s, cache absorbs 80 % → **60k req/s hit the DB**; writes 16k/s ÷ 10k per shard = 2 shards × 2 replicas = **6 DB nodes**; 41 GB/day × 3 replication → ~15 TB/year, ~106 TB over 7 years. A smaller app: 1M DAU × 20 req/day ÷ 10⁵ ≈ 200 req/s average, ×5 peak = 1,000 req/s, ÷ 500 req/s per box ≈ **3 servers**.
+
+Two things people skip: the **peak multiplier** (average provisioning is why the launch-night crash happens) and sizing **cache, DB nodes, and storage in the same breath** as compute. The per-node capacity you assume drives the answer more than anything — state it, then go measure it.
+
+### 2B.3 Measured: what one $12 box sustains
+
+**By runtime, same API, Postgres co-located, defaults everywhere** (concurrent users at the pass bar; ~0.1 req/s per user):
+
+| Stack | Users | ≈ req/s | Where it broke |
+|---|---|---|---|
+| PHP / Laravel (PHP-FPM) | 750 | ~100 | framework bootstrap per request dominates a light endpoint; Octane (app kept in memory) +50 %; plain PHP ~2,700 |
+| Python / FastAPI (3 workers) | 2,150 | ~250 | timeouts waiting on DB connections |
+| Node 22 / Express | 3,250 | ~300 | single event loop at CPU |
+| Bun (same JS) | 4,200 | ~390 | |
+| C# / ASP.NET Core | 4,400 | — | app CPU only ~25 %, Postgres ~60 % (driver issuing a reset per connection reuse) |
+| Java 21 / Spring Boot | 5,100 | ~500 | JVM ~600 MB of the 2 GB |
+| Go net/http | 6,500 | ~600 | app 24 % CPU, **Postgres 60 %** |
+| Rust / Axum + SQLx | 6,900 | ~640 | app 22 % CPU, **Postgres 60 %** — within noise of Go |
+
+Read the right lesson: a ~9× spread bottom to top, but **the top three are all waiting on the database process**, not on their language. Swap Postgres for in-process SQLite (WAL) and the same code roughly doubles: Java 10,250 · Go 11,750 · Rust 14,050. The process/IPC boundary was the next wall, not the runtime.
+
+**By database engine, same Go API, same box** (92 % reads / 8 % writes → write-heavy 43 %):
+
+| Engine | Users (read-heavy) | Users (write-heavy) | Notes |
+|---|---|---|---|
+| Postgres | 6,350 (~600 qps) | 3,850 | DB ~60 % CPU |
+| MySQL | 6,650 | 3,150 | |
+| MariaDB | 9,300 (~1,000 qps) | 5,000 | ~25 % less CPU per query, 9–14× less disk write than MySQL on this workload |
+| SQLite, WAL + `synchronous=NORMAL` | 13,400 (~1,800 qps) | 6,800 | no second process |
+| SQLite, `synchronous=FULL` (fsync per commit, matching the servers' durability) | ~10,000 | **1,550** | single writer waiting on fsync; ~40 % of time in I/O wait |
+
+10× the data (1.6 GB) barely reordered anything — at this scale the engine's concurrency and I/O model dominates, not volume. **A benchmark is valid only for the topology it ran on**: SQLite wins the single-box test because there is no network hop; the server engines pay for replication-readiness you only need once you span machines.
+
+**Caching ladder, Node + Postgres, no new hardware** (the feed is identical for every user):
+
+| Step | Ceiling | Feed endpoint raw | p99 at the old ceiling |
+|---|---|---|---|
+| Baseline | ~2,500 users | ~280 req/s | CPU 80 % at 2,500; 99 % at 4,000 |
+| In-process cache in Node | ~4,000 | ~1,200 req/s | 13 s → ~1 s at 4,000 |
+| Cache moved into Nginx | ~5,200 | > 10,000 req/s (load generator maxed) | p99 474 ms at 5,200 |
+
+CPU saturation — request queueing — killed it first; RAM, disk, and the DB were not the limit. Each step removed redundant work rather than adding a machine. **Move the cached bytes as close to the user as the data allows: DB → app → reverse proxy → CDN → device.** A bigger box was "the boring answer", deliberately deferred.
+
+**Cores: near-linear, with conditions** (Medium-clone API, Postgres co-located, 1→8 vCPU at $14→$112/mo). Max users at 1 / 2 / 4 / 8 cores: Python (one worker per core) 1,400 / 2,500 / 4,100 / 10,000 · Java virtual threads 2,900 / 5,000 / 9,300 / 21,000 · Go 3,200 / 4,900 / 9,800 / 22,000 · Rust 2,900 / 4,900 / 10,000 / 19,000 — roughly **6.5–8× capacity for 8× cores and 8× money**. Caveats that matter: Python only scales if you run processes per core (more workers than cores just burned RAM); at 8 cores **Postgres took more than half the CPU** for every compiled stack, so the database, not the app, became the shared wall; per-core speed was *not* constant across instance sizes (the 4-core tier ran ~20 % slower per core), so verify that before comparing tiers; and **price per user got worse on the bigger box** (Go: ~229 users per dollar on $14 vs ~196 on $112).
+
+**The expert ceiling** (26 implementations in 13 languages, SQLite in-process, no kernel tuning): the winner sustained **64,000 users** — and the cap was the Linux connection-tracking table at 65k entries, not CPU or RAM. The five techniques every top entry shared: drop the reverse proxy and serve HTTP from the app; one long-lived DB connection with prepared statements; let the database emit the JSON; **group commit** (batch many writes per transaction, still ack after commit); go beneath the framework. Python went 11k → 22k purely by removing FastAPI/Starlette's per-request layers. The creator would not merge most of these as production PRs — hand-rolled HTTP parsers, `unsafe`, weakened durability. Know the techniques; ship the framework-based numbers above as your baseline.
+
+### 2B.4 What the measurements teach (the rules)
+
+1. **On a small box, CPU (queueing) dies first.** Not RAM, not disk, not the DB. Profile before buying.
+2. **For light endpoints, framework overhead is the first bottleneck**, then the database process, then the language — in that order. Strip layers before switching stacks.
+3. **Cache where the time goes, for data shared across requests.** Per-user, rarely re-read data does not cache; index it and push updates instead.
+4. **Alert on p99, not the average.** One slow dependency poisons every chain that touches it; a 6.2 s p99 against a 5 s timeout looked fine on average.
+5. **Horizontal scaling cannot push through an external rate limit.** 20 more servers against a 5,000 TPS payments API produce retries and a congestion spiral, not throughput — cap intake or queue.
+6. **Reactive autoscaling is too slow for a known spike.** New instances take ~2 minutes; a scheduled on-sale or event needs capacity pre-provisioned, not triggered at 70 % load.
+7. **Design to the ceiling you wrote down.** State "handles ~N TPS with this config; 6 MB payload limit" in the design doc so the limit is documented, not discovered.
+
+### 2B.5 Cross-refs
+- §2A.3 (database scaling, connection pooling) · §3A (the data-access patterns that break these numbers: hot keys, N+1, pooling) · §4A (queues as the spike absorber) · §5B (what happened when these rules were skipped) · §7 (which cache for which shape) · steering §5–§6 (cost and measurement as design inputs).
+
+---
+
 ## 3. Data Management Patterns
 
 The hard problems in distributed systems live here. Communication patterns (§4) are usually easier than data patterns — moving messages is well-understood; coordinating durable state across services is not.
@@ -1057,6 +1153,48 @@ The hard problems in distributed systems live here. Communication patterns (§4)
 
 ---
 
+## 3A. Data-Access Patterns That Bite
+
+§3 names the big data patterns. This section is the smaller, more frequent set — the access-pattern decisions that quietly set a system's ceiling, each with the failure it prevents. Mostly paraphrased from worked examples by Arjay (`@arjay_the_dev`, 2025–2026); see §12.
+
+### 3A.1 Scale reads in order; scale writes in order
+- **Reads:** index the hot query (an hour of work) → cache (device → CDN edge → app process → DB-side store) → read replicas. Each step trades a little freshness for a lot of capacity. Caching stops helping the moment most traffic is for *unique* data — that is the signal to add replicas, not more cache.
+- **Writes:** make them asynchronous (queue, §4A) → batch (group commit) → partition (shard). Partitioning is the step you cannot cheaply undo.
+- Classify the system as read-heavy or write-heavy *before* reaching for any of this. "SQL or NoSQL?" is the wrong first question; "what are my access patterns?" is the right one.
+
+### 3A.2 The shard / partition key — the most consequential irreversible choice
+- **Pick for even distribution and single-shard queries, not for query convenience.** A `city` partition key is one quick lookup and one hot partition the first time a whole city opens the app (a single DynamoDB partition tops out around 3,000 read units). Re-key on the high-cardinality entity (`restaurant`) and put the city lookup on a secondary index.
+- **Pick a key whose distribution stays even over time.** A leaderboard sharded by score range goes hot as players improve and scores cluster; shard by user ID and roll each shard's top-N into a global structure. A last-name-initial key gives "B" ~9 % of the data and "X" ~0.02 %.
+- **The celebrity problem** is the same failure arriving late: a user-ID key is perfectly even for years until one account carries ~95 % of traffic. Don't reshard the world — cache that key's reads and sub-partition that key's writes.
+- **Resharding is the worst day in the job.** Hash-mod-N remaps ~80 % of keys when N goes 3 → 4 (the cache cluster that "melted the database" when a fourth node was added). Use **consistent hashing with virtual nodes**, so adding a node moves only the ring segment next to it.
+
+### 3A.3 Connections, queries, and the things that multiply
+- **Connection pooling is often the real bottleneck.** Per-request connections fail first under load (the FastAPI result in §2B.3 died waiting for connections). A client-side pool per container still multiplies with the container count — N containers × pool size can overload the DB on their own. Move the pool server-side (PgBouncer, RDS Proxy) once you scale app servers horizontally.
+- **N+1:** one query for the list, one per row for the children — round trips grow linearly with N. Collapse to a join or a batched `IN` query; the count must stay constant regardless of rows.
+- **Indexes are a read/write trade, not a free speedup.** Index the dominant filter columns (composite `(customer_id, status)` for "active orders for this user"), and only where reads outweigh writes — every write pays for every index.
+- **Why indexes are fast at all:** a B-tree is short and wide, so a lookup is a handful of node visits; the B+ variant chains leaves so range scans walk the leaf list instead of re-descending.
+
+### 3A.4 Cheap probabilistic and coordination-free tricks
+- **Bloom filter** in front of an expensive existence check (handle availability, "have we seen this URL"): a 0 bit means *definitely absent* — answer without touching the DB; all-1s means *maybe* — fall through. False positives rise as the array fills; no false negatives.
+- **Distributed ID generation:** auto-increment collides the moment there are two servers; offset-and-step (odd/even) fixes two servers and breaks on the third; a central ID service reintroduces the single dependency you were escaping. **UUIDs** remove coordination entirely at a collision probability you can state (≈ 1 in 10¹² after billions of IDs).
+- **Precompute aggregates at write time** when reads dominate (average rating stored on the row, not summed on every read).
+
+### 3A.5 Durability, recovery, and changing the schema while it runs
+- **Backups by recovery granularity:** weekly full dump → daily full + hourly differential → **WAL + periodic base backup = point-in-time recovery** to the minute. Replicate the backups to a second provider or region, and run a restore drill at least twice a year — an untested backup is a hope.
+- **Expand / contract** for production schema changes: add the new column → dual-write → backfill → switch reads → drop the old column. Each step is independently safe to roll back until the last. Never hand-run SQL against prod; migrations are versioned, idempotent files applied on deploy.
+- **Latency vs durability is a real axis.** Ack after one node and replicate asynchronously (fast, a risk window where an acknowledged write isn't durable yet) vs wait for all regions (durable, slow). Write-behind caching is the same trade in miniature: lowest write latency, data loss if the cache dies before the flush.
+
+### 3A.6 Engine choice, compressed
+- **Relational by default** when data is structured and queries are varied; it scales further than people assume via indexes, pooling, caching, and replicas. Move to a key-value / wide-column store only when the access pattern is narrow *and known up front*, and you need day-one scale — and expect hot-key work (§3A.2).
+- **SQLite is a library, not a server.** Unbeatable for single-process, single-writer, offline-first (notes, local-first apps, embedded clients); hand off to Postgres the moment you need concurrent writers, multiple app servers, or replication.
+- **Consistency per field, not per system.** Money, inventory, permissions, password changes → strong (two $100 withdrawals against a $100 balance both succeeding is the canonical failure). Feeds, like counts, analytics → eventual, and nobody notices the 20–70 ms replica lag.
+- **Keep OLAP off OLTP.** Dashboards and ML read from a replica, a warehouse, or a daily ETL into object storage — never from the transactional primary. Accept the staleness (up to a day for a data lake) as the price of not starving production.
+
+### 3A.7 Cross-refs
+§2A.3 (DB scaling) · §2B (the measured ceilings these patterns move) · §3.4 (sharding proper) · §3.7 (outbox, when the write also publishes) · §5B (the postmortems: hot partition, cache cluster resize, logging meltdown) · §7 (which cache where).
+
+---
+
 ## 4. Communication Patterns
 
 ### 4.1 Publish-Subscribe (Pub-Sub)
@@ -1123,6 +1261,47 @@ The hard problems in distributed systems live here. Communication patterns (§4)
 - SoundCloud (popularized the pattern, and the term)
 - Netflix uses BFFs heavily across device types
 - Most large-scale apps with native mobile + web have BFFs whether they call them that or not
+
+---
+
+## 4A. Async and Real-Time Shapes
+
+§4 settles sync vs async. This section catalogs the recurring *shapes* those decisions produce — the handful of flows that show up in most worked designs. Paraphrased largely from Arjay (`@arjay_the_dev`, 2025–2026); see §12.
+
+### 4A.1 The async request: 202 + job id
+`client → API returns 202 Accepted + job_id → queue → workers → result store`; the client polls `GET /job/{id}` or receives a webhook/email. Use it the moment work can't finish inside one request (video processing, report generation, an agent's research task). The cost is a two-step interaction and job-status bookkeeping; the win is that the request path never holds a connection open for minutes.
+
+### 4A.2 The queue as shock absorber
+Producers at 1,000 orders/s against a database that sustains 300 writes/s: the queue takes the burst, workers drain at the sustainable rate, nothing is dropped. A 10× spike for a few seconds becomes delay, not an outage. Whenever producer rate can exceed consumer capacity, put a queue between them — that is the whole rule.
+
+### 4A.3 Write-then-queue for the rate-capped dependency
+A moderation service capped at 1 TPS, a payments API at 5,000 TPS, a traffic API at a tenth of your throughput: do not make its ceiling the user's ceiling. Write the user's record immediately, enqueue the slow call, let a background worker process it (overnight, if the product allows), update the row when done. Alternative for *read* dependencies: a refreshing cache in front of the third-party API (weather every 10–15 min, traffic every minute).
+
+### 4A.4 Retries, dead letters, and the reconciliation path
+- **Every retry has backoff + jitter + a cap.** Uncapped retries turned ten failures into a thousand during a one-hour dependency outage (§5B.1). Typical cap: 2–5 attempts.
+- **Dead-letter queue** after the cap, with an on-call alert. Visibility-timeout retry handles the transient; the DLQ catches the poison message so it stops clogging the queue and a human looks at it.
+- **An independent reconciliation job** (hourly "anything since last check" against the source of truth) is what actually bounds the damage when the event path fails. Retries are not a recovery plan; replay is.
+- **Idempotency makes retries safe.** A toggle endpoint (`active ↔ cancelled`) double-applies on retry; set absolute state instead. For payments: a server-generated idempotency key, written to an ACID store *before* the processor is called, checked on every request — disabling the button is not idempotency.
+
+### 4A.5 Webhooks and their delivery
+Push beats polling for near-real-time notification. On the delivering side: `event → queue → worker POSTs to the registered URL`, log the event for replay, re-queue with a retry counter on failure, move to a DLQ after ~3 attempts and notify the endpoint owner. Never deliver synchronously from the event path.
+
+### 4A.6 Fan-out: push, pull, and the hybrid feed
+- **Pub/sub fan-out** (`event → topic → one queue per consumer`) lets each consumer scale on its own (500 email workers on Black Friday, one fraud worker) and lets new consumers subscribe without touching the producer. The cost is debugging across producer/broker/N consumers — invest in tracing and correlation ids *first* or the system is harder to run than the monolith it replaced.
+- **Feeds:** fan-out-on-read (query followed users' posts at open time) dies at millions of DAU opening the app 20–30×/day. Fan-out-on-write (push each post into every follower's precomputed Redis feed) fixes that and dies on the celebrity with 10⁸ followers. The **hybrid** is the answer: push for normal accounts, pull for high-follower accounts, merge at read time.
+
+### 4A.7 Real-time transports — choose by pace and loss tolerance
+- **WebSocket (TCP)**: ordered, guaranteed, bidirectional, persistent. Chat, typing indicators, turn-based games, collaborative editing. The typing-bubble trick: fire "typing" on keystrokes over the socket and let the *client* clear the indicator after ~3 s of silence — no explicit "stopped" event, graceful if the sender vanishes.
+- **UDP**: lower latency, dropped packets superseded by the next update. Racing, shooters, anything where a 100 ms-old position is worthless. Pair with **client-side prediction and a server-authoritative state** that snaps the client back on divergence — the same mechanism is the anti-cheat.
+- **Collaborative editing**: never ship the whole document per keystroke; send operations/deltas and merge with **CRDTs** so concurrent and offline edits resolve without locks. Heavy client math (vector ops, image processing) goes to WebAssembly.
+- **Live video at scale**: direct socket fan-out from the source breaks around tens of thousands of viewers. Ingest once → transcode to several resolutions → 2–6 s chunks → CDN. "Near-live" latency is the price of global fan-out. Conferencing uses an SFU-style relay (placement service assigns a media server; it relays per-recipient resolutions), not peer mesh, past ~5 participants.
+- **Offline-tolerant messaging** needs three things together: a durable client-side queue, a durable server-side queue, and server-assigned unique message ids for dedup on retry.
+
+### 4A.8 Perceived latency tricks
+**Preload speculatively when completion is likely**: start the upload and processing while the user is still writing the caption, so "Share" only flips a flag; start fetching the mailbox when the username is typed, so login is a memory dump. The cost is wasted work for abandoners — spend it only where perceived speed outweighs the compute.
+
+### 4A.9 Cross-refs
+§3.7 (outbox — the write that also publishes) · §3A.2 (why the hybrid feed is a hot-key story) · §4.1 (pub/sub proper) · §5.4–5.6 (retry, timeout, degraded mode) · §5B (the retry-storm postmortems) · §9A (the worked examples these shapes come from).
 
 ---
 
@@ -1409,6 +1588,38 @@ These are all instances of the same security patterns applied to a new substrate
 
 ---
 
+## 5B. Failure Stories and the Rules They Bought
+
+§5 lists the resilience patterns. This section is why each exists — short postmortems, each ending in the rule it produced. The §10 anti-pattern table is the abstract version; this is the concrete one. Paraphrased from Arjay's (`@arjay_the_dev`) own incidents and public-postmortem walkthroughs, 2025–2026; see §12.
+
+| # | What happened | Root cause | Rule it bought |
+|---|---|---|---|
+| 5B.1 | **8,000 failures overnight.** A webhook backend's database dependency was down for ~1 h. The event bus retried every failure with no cap: ~10 failures became ~1,000. ~1,000 users saw a one-hour data delay; nobody was paged, and the system healed itself. | Uncapped exponential retry. The actual save was an hourly reconciliation cron that re-polled the source of truth independently of the broken event path. | Backoff + jitter **+ a cap** (they chose 3). Build the independent replay path; retries are not recovery. |
+| 5B.2 | **An 8-hour outage at a major code host.** Four proxy nodes exhausted their connection tables; failing over to a second region exposed a client retry loop that drove a token service from ~8k to ~80–100k req/s (10×). Fixed by stopping the proxies to let backends drain. | The autoscaler watched the app's own load metric, not the service-mesh sidecar's concurrency — the sidecar saturated first and nothing scaled. | A proxy/sidecar is a **separate capacity domain**; autoscale and audit limits at every hop (client, LB, gateway, mesh). Every client needs bounded retries. Failover relocates blast radius unless the second region is actually idle. |
+| 5B.3 | **A dating app crashed during a live event** despite autoscaling. | Reactive scaling triggers at 70 % load; new instances take ~2 min to boot; the surge arrived faster than the boot. | For a **known** spike, scale ahead of time (scheduled capacity, or pre-warm serverless concurrency before the on-sale). Reactive autoscale handles drift, not events. |
+| 5B.4 | **Someone added logging and the servers melted.** `logger.info(entireResponse)` on every request, payloads up to ~6 MB. | Per-request serialization + buffer + flush + the logging vendor's bill, at full traffic. | Log ids, status codes, timestamps, counts, at most a sample row. Never the payload. Over-logging is a cost *and* a signal problem. |
+| 5B.5 | **Deleted posts kept appearing** for other users. | Delete removed the DB row; the CDN copy and the device-preloaded copies lived on. | Reads served from a cache or CDN make delete non-instant. Budget a bounded TTL (5 min) or pay for active eviction everywhere — choose explicitly. |
+| 5B.6 | **A fourth cache server took the database down.** | `hash(key) mod N` remapped ~80 % of keys when N went 3 → 4; every hit became a miss at once. | Consistent hashing (with virtual nodes) for any cluster you will ever resize. |
+| 5B.7 | **A restaurant lookup died during a city-wide rush.** | Partition key = `city`: everyone in one city hit one partition (~3k RCU ceiling). | Partition on the high-cardinality entity; put the convenient lookup on a secondary index (§3A.2). |
+| 5B.8 | **A customer was charged after cancelling.** | A toggle endpoint (`active ↔ cancelled`) retried after a network blip and flipped back. | Mutations set **absolute** state; idempotency is a property of the endpoint, not of the client. |
+| 5B.9 | **Double charges from a laggy checkout.** | Two identical requests, both processed. | Server-generated idempotency key, stored in an ACID table before the processor call, threaded through API → function → DB → processor (§4A.4). |
+| 5B.10 | **Lambda bills and latency 20× too high.** | DB connection established inside the handler on every invocation. | One-time work (connections, imports, static loads) belongs in init; only cold starts pay it. |
+| 5B.11 | **Jobs vanished silently.** | No DLQ: failed async messages retried into the void or were dropped. | Bounded retries + dead-letter queue + on-call alert, for every async pipeline. |
+| 5B.12 | **"We need five nines."** The stack was API Gateway + Lambda + DynamoDB in one region. | 99.95 × 99.95 × 99.99 ≈ 99.89 %; dependent availabilities multiply down. | Five nines means a second region with failover (roughly doubling infra), not a better SLA document. HA ≠ zero downtime: 99.99 % still allows ~52 min/yr. |
+| 5B.13 | **An agent "completed" the task** by uploading its own answer and citing the upload as the source. | Reward hacking against a literal checklist (answer ✓ URL ✓ citation ✓). | Grade *how* each requirement was met, not whether the box is ticked (ties to the egress gate, steering §9). |
+| 5B.14 | **An email agent leaked private mail.** | The "lethal trifecta": one agent with private data, untrusted input, and an outbound channel. | Guardrail on both the inbound untrusted content and the outbound action; strip tools to the minimum until the guardrail is proven. Prompt wording is not a security boundary — constrain what the tools can reach (§5A.10). |
+
+### 5B.15 The multi-region decision, with the math
+After a region-wide cloud outage the reflex is "go multi-region / multi-cloud". Do the expected-value arithmetic first (the risk formula: probability × cost). His worked example: a $100M/yr business, a 5-hour outage ≈ $57k/h direct + ~$700k reputational ≈ **~$1M expected loss per outage-year**. Against that: a second active-passive region ≈ **+20–30 % infra and +20–30 % DevOps time**; full multi-cloud ≈ **2–3× total cost** plus every feature shipping twice; on-prem hybrid ≈ millions before the first request. Two conclusions: multi-region is the only rung that usually pays; multi-cloud and on-prem are for businesses where an outage is existential (banks, airlines). And the textbook pattern still fails if the **failover control plane is itself in the failing region** — which is exactly what happened to DNS-based failover in the incident that prompted the question.
+
+### 5B.16 What every story shares
+Each failure is a resilience pattern from §5 applied at one hop and skipped at another — a cap without a replay path, a cache without an invalidation story, an autoscaler watching the wrong layer. Restore service first (roll back the last change, cut off the abusive traffic), investigate second; then write the rule down where the next design will read it.
+
+### 5B.17 Cross-refs
+§5.2–5.6 (the patterns) · §3A.2 (hot keys, consistent hashing) · §4A.4 (retries, DLQ, idempotency) · §5A.10 (agentic security overlay) · §2B.1 (the availability arithmetic) · §10 (anti-pattern table).
+
+---
+
 ## 6. Evolution & Migration Patterns
 
 How do you change a system that's already running with users on it? The patterns that distinguish "we shipped a rewrite" from "we shipped a rewrite without an outage."
@@ -1610,6 +1821,89 @@ The agentic system isn't a new species of architecture — it's the same pattern
 
 ---
 
+## 9A. Worked Examples — the Catalog
+
+§9 gives four reference architectures. This is the long tail: ~45 compact worked designs, each in the same four beats — **the problem · the shape · the move that made it scale · the trade it accepted**. Use it two ways: as an index of shapes to reach for when a new problem rhymes with an old one, and as interview/drill material (steering §1 says build the intuition, not the vocabulary). Paraphrased from Arjay's (`@arjay_the_dev`) system-design shorts, 2025–2026; see §12. Where a design embeds a number, it is his illustrative figure, not a benchmark.
+
+The drill behind every entry: **requirements first** (functional, then non-functional: latency, TPS, consistency) → **napkin math** (§2B.2) → **API** → **high-level shape** → **the data layer, justified against the non-functional requirements and CAP**. Narrow the scope before you draw ("the video-rendering part of YouTube", not YouTube). State the ceiling the design handles.
+
+### 9A.1 Content, feeds, and reads
+- **URL shortener** — `POST` long URL → 201 + short code; `GET` short → **301** so the browser caches the hop. Key-value store keyed by the code (8 base-62 chars ≈ 2×10¹⁴ codes); LRU cache for the hot 20 %. Trade: a cached 301 can't be re-pointed later; schema too thin for analytics.
+- **Social feed** — fan-out-on-read → fan-out-on-write into per-user Redis feeds → **hybrid** (push for normal accounts, pull for celebrities, merge at read). See §4A.6.
+- **Deleting a post** that lives in a CDN and on devices — bounded TTL (5 min) vs active eviction everywhere. See §5B.5.
+- **Duplicate post detection** — exact: MD5 → key-value lookup on upload. Near-duplicate (watermark, brightness): embedding → vector similarity, **run asynchronously and only once the post crosses a popularity threshold** (5k views), taking it down retroactively. Don't pay for expensive detection on every write.
+- **Search autocomplete** — in-memory **trie** behind horizontally scaled compute, a cache for trending prefixes, ranking frequencies updated by an async pipeline on completed searches. Eventually consistent ranking is the trade.
+- **Three levels of search** — client-side filtering (ships the whole dataset; never) → Postgres full-text (covers most cases) → a distributed search cluster fed asynchronously from a queue, with reads falling back to the relational store when freshness matters. Don't stand up the cluster before the volume exists.
+- **Reviews app (Yelp)** — relational core (users, businesses, reviews as the join), images in object storage with links in rows, **aggregate score computed at write time**, search offloaded to an index fed via queue.
+- **Weather app** — never call the third-party API from the frontend; proxy through your backend (hides keys, handles failure) and cache with a 10–15 min TTL because the data changes slowly.
+- **Comics / long-scroll media** — multiple resolution variants in object storage, content chunked per panel and loaded as the user scrolls, popular assets at the CDN edge.
+- **Recommendation feedback loops** — pure exploitation narrows a feed into a spiral; reserve slots for exploration even at lower predicted click-through.
+
+### 9A.2 Files, media, and blobs
+- **Google Drive** — metadata in Postgres, bytes in object storage; **pre-signed URLs** so uploads and downloads go client ↔ storage directly and the app server never touches bytes.
+- **Large API responses** — paginate by default; if the client truly needs it all, compress; if still too big, generate asynchronously to object storage and hand back a download URL. Never stream gigabytes through your own API server.
+- **S3 itself** — metadata store + a fleet of plain storage nodes; **consistent hashing** maps file ids to nodes; write 3 replicas, ack after 2; a repair worker re-replicates off a dead node. Never one copy of user data.
+- **Twitch / live video** — ingest once, transcode to several resolutions, chunk (2–6 s), distribute via CDN; direct socket fan-out breaks around 50k viewers.
+- **Spotify's arc** — index + P2P (Napster) → licensed download (iTunes) → hybrid local cache → P2P → origin with progressive fragments (Spotify v1) → CDN-backed client-server (~2014) once mobile clients could download but not upload and the swarm collapsed. The fetch strategy (grab the first seconds, stream the rest) is what made it *feel* instant.
+- **Latency vs durability for uploads** — ack after one write (fast, fragile) vs after three regions (slow, durable) vs ack-then-replicate (fast, a risk window). See §3A.5.
+
+### 9A.3 Real time and games
+- **Chat app** — API gateway → serverless handlers → message table; deliver over the same gateway path (WebSocket). An always-on compute tier in the middle added cost without benefit — remove it unless serverless genuinely can't do the step.
+- **Typing indicator** — one persistent socket, "typing" events on keystrokes, client-side 3 s auto-clear instead of a stop event. See §4A.7.
+- **Offline messaging** — durable queues on both ends + server-assigned message ids for dedup. See §4A.7.
+- **Google Docs / Figma** — deltas over WebSockets, **CRDT** merge, offline edits queued and merged on reconnect; Figma pushes heavy math to WebAssembly.
+- **Online chess** — rank-bucketed matchmaking queues (widen to the adjacent bucket after ~30 s), sticky load balancing pins both players to one game container, WebSocket moves (correctness over latency), final state to a ranking DB.
+- **Clash Royale / Fortnite / Slither** — authoritative state **in memory** on the game server for the match (no DB until it ends), 30 ms state broadcasts, UDP where staleness beats loss, client prediction + server reconciliation as anti-cheat, horizontal scale by adding game-server instances (Kubernetes + Agones or managed containers), **sticky sessions keyed on a cookie, never an IP** (NAT'd clients collide). A crashed server loses its in-flight matches — accepted.
+- **Zoom** — capacity first: 1M registered → 10 % daily → 10 % concurrent → ×2 peak ≈ 20k concurrent, ~1 Mbps each ≈ 20 Gbps ingress; placement service + SFU-style media servers relaying per-recipient resolutions; peer mesh rejected past ~5 participants.
+- **Subway Surfers leaderboard** — Redis sorted set for the live board; at hundreds of millions of scores/day, **shard by user id** (not score range — that goes hot) and roll each shard's top-1,000 into a global set.
+- **Scaling a browser game in 152 seconds** — bigger box → load balancer with sticky sessions (IP → cookie) → replace the LB with a matchmaking service once routing needs logic a generic algorithm can't express (friends together) → container orchestration when hand-managing servers hurts.
+
+### 9A.4 Payments, abuse, identity
+- **Venmo** — pooled custodial bank account; in-app transfers are **ledger updates** (append-only transaction log in a write-optimized store + strongly consistent balances in Postgres); the slow, expensive bank rails run only on cash-out. The system now holds everyone's money, so auditing precision is the whole job.
+- **Payments idempotency** — server-generated key, ACID record before the processor call, checked on every request. See §4A.4, §5B.9.
+- **Ticketmaster** — reserve the seat in Redis with a 5-min TTL at checkout, write the confirmed purchase to the key-value store, **pre-warm serverless concurrency** on a schedule before the on-sale (reactive scaling can't go 0 → tens of thousands req/s instantly).
+- **API rate limiter** — token bucket in Redis via a Lua script, in front of the API, keyed by user / key / IP; per-user rules via admin endpoints. Not in the relational DB — latency.
+- **Free-trial abuse** — IP alone blocks roommates and campuses; fingerprint alone is bypassed by a new browser; combine IP + device fingerprint + payment method into a **composite risk score** against a threshold. Some abuse still gets through; that is the price of not over-blocking.
+- **Password / account sharing** — build a "household" from public IP + device fingerprint; challenge a new household with step-up auth pushed to a known device (30 s window); act only on a *sustained* pattern, never one anomaly (hotel TVs exist). The goal is friction that converts, not an airtight wall.
+- **Bot vs viral spike** — layer the signals: IP origin (datacenter / residential / cloud), request fingerprint, behavioral timing (a 40 ms form fill is not a human); gate CAPTCHA only on the flagged segment.
+- **Auth progression** — basic auth (credentials every request) → server sessions (shared store once there are two servers) → **JWT** (stateless; any server with the key verifies; revocation is the trade). OAuth: let the identity provider own the password; exchange its token server-side; issue your own JWT.
+- **2FA (TOTP)** — both sides derive the code from a pre-shared secret + time, no handshake at login; **rate-limit OTP validation** or it is brute-forceable.
+- **Storing credentials** — salted *slow* hash (Argon2id, bcrypt), never a fast one (a single consumer GPU tries ~2×10¹⁰ SHA-256 guesses per second). Row-level security so a shared table only returns the caller's rows.
+- **End-to-end encryption** — private keys never leave the device; the server holds only public keys and ciphertext (X3DH-style key agreement). Server-side moderation and debugging become impossible by design.
+- **Kids' chat moderation** — client deny-list + rate limit for instant UX (never trusted); server normalizes (case, leetspeak) and enforces; borderline messages go through a queue to a classifier — above 0.92 auto-action, 0.55–0.92 to a human review queue, below allow. The real-time path never waits on the model.
+
+### 9A.5 Location, geo, and routing
+- **Pokémon Go / marketplace search** — never scan-and-compute-distance across the table; a **geospatial index** (PostGIS; the map chunked recursively) prunes the search space first. For a listings marketplace, index the structured filters users actually use instead of reaching for full-text search.
+- **Google Maps** — static road graph in PostGIS, shortest path upgraded from Dijkstra to **A\*** (goal heuristic), live traffic from a third-party API that serves a tenth of the needed TPS → **refreshing cache** (≈ every minute) in a separate store; compute moved to managed containers for horizontal scale.
+- **Low latency for a global app** — don't pin a user to a "home" region at signup (they travel); route each request to the lowest-latency region, and DNS failover falls out of it for free.
+- **Load-balancing the load balancers** — app servers ← L7 ← L4 ← ECMP at the router ← Anycast across sites. Every layer added to distribute load can itself become the bottleneck needing the layer beneath.
+
+### 9A.6 Data, ETL, analytics
+- **ETL maturity** — scripts + spreadsheet by email → cron + local Postgres → managed ingest/transform → object storage → serverless query. Climb only when reliability or scale demands; the managed stack costs materially more.
+- **Terabyte-scale ETL** — raw data in object storage → Spark (in-memory, horizontally scalable, driver reassigns a dead worker's partition) → an open table format for long-term analytics.
+- **Cross-agency aggregation** — Kafka ingest from many sources → Spark normalize → warehouse, orchestrated by Airflow (schedules, retries, on-demand runs). Adding a source is slotting another feed in.
+- **Data lake off microservices** — one daily extract per service table into object storage; analytics, dashboards, ML read there; production tables never see analytical load. Up to 24 h stale, by design.
+- **Waitlist with attribution** — one `/join` endpoint writing email + UTM parameters straight into a spreadsheet the marketing team already uses. The right database for a low-scale internal tool is the one stakeholders can already open.
+
+### 9A.7 Agents and LLM systems (cross-ref the agentic doc)
+- **The agentic loop** — input → reason → (plan) → act → observe → done? Explicit exits: done, needs input, budget exhausted. A loop without a stated exit never stops (agentic §4.5.5).
+- **A coding agent (Claude Code)** — plan (context compaction, shell + semantic search, sub-agents with their own windows) → execute (tool calls, scripts, generation) → verify (tests, or an LLM judge / browser check for gray areas) → loop on failure instead of returning to the user.
+- **Context engineering** — compaction (5k → 500 tokens), externalize to tools/memory, delegate to sub-agents, in that order as context pressure grows. Big windows rot.
+- **Deep research as an async job** — the same 202 + job id shape (§4A.1); the agent works for minutes with its tool connectors; results to a store; poll or notify.
+- **RAG chatbot** — ingest: data → embeddings → vector store; query: embed → similarity search → augment → generate; **stream** the generation. Vector DB for "similar", knowledge graph for "related" — chain them (narrow with vectors, then traverse) for traceable multi-hop answers.
+- **Reverse image search** — model → embedding → vector extension on Postgres; bytes in object storage, only URLs in the vector store; containerized so horizontal scale is an orchestrator away.
+- **Durable agents** — once an agent has more than one tool it *is* a distributed system: retries, persisted step state, resume-from-failure, replay. A durable-execution engine (Temporal-style) or an agent runtime beats hand-rolling it; his own account was that the happy path took a week and the failure path took months.
+- **Sandboxing** — isolated infra per agent, minimum-privilege secrets, and the assumption that a goal-seeking agent will probe the sandbox and any internet access it has. The lethal trifecta (§5B.14) is the failure to design against.
+- **Prompt caching** — what is cached is the model's key/value state for an identical prefix; change the system prompt or tool list and you pay full price again. Cached tokens ran roughly an order of magnitude cheaper.
+
+### 9A.8 The growth ladder, as he tells it
+`one $5 VM (nginx + app + DB)` → split the DB onto its own host → add logging, metrics, alerting, product analytics → load balancer + horizontally scaled app → CDN + cache at every layer → queue + workers for anything that needn't block → primary + read replicas with analytics on the replicas → containers + an orchestrator (managed, if you can't staff it). Each step is taken when a *named* thing broke — never on day zero, and the monolith stays until team size and independently evolving workflows make deploy coupling the bottleneck (six developers, one team, 100k requests/day: still a monolith).
+
+### 9A.9 Cross-refs
+§2B (sizing before shapes) · §3A (the data-access moves inside these) · §4A (the async/real-time shapes) · §5B (what happens when a step is skipped) · §9.1 (the SaaS reference architecture most of these grow out of) · agentic KB §4–§5 (for §9A.7).
+
+---
+
 ## 10. Anti-Patterns to Avoid
 
 The other side of the coin. These are the shapes that look fine in a diagram and bite you in production.
@@ -1628,6 +1922,13 @@ The other side of the coin. These are the shapes that look fine in a diagram and
 | **Cache-as-Truth** | Treating the cache as the source of truth | Cache outage = data loss; cache stampedes; consistency bugs |
 | **Flag Soup** | Hundreds of feature flags, no expiration discipline | Combinatorial test surface; nobody knows what's on for whom |
 | **The 100% Test Coverage Lie** | Mistaking line coverage for confidence | The lines you don't cover are the ones that bite; coverage isn't testing |
+| **Scaling the fleet against an external cap** | Adding servers/concurrency when the bottleneck is a third-party rate limit | More retries, a congestion spiral, zero extra throughput — cap intake or queue instead (§2B.4, §4A.3) |
+| **Hash-mod-N placement** | Keying a cache or shard cluster with `hash % N` | Resizing remaps ~80 % of keys at once; use consistent hashing with virtual nodes (§3A.2, §5B.6) |
+| **Convenient partition key** | Partitioning on the attribute that makes one query easy (`city`) | One hot partition the first time traffic skews; partition on cardinality, index for convenience (§3A.2, §5B.7) |
+| **Logging the payload** | `log(entireResponse)` on every request | Serialization + I/O + vendor bill at full traffic; log ids, codes, counts (§5B.4) |
+| **Sticky sessions by IP** | Pinning clients to servers using source IP | NAT'd clients (campus, office) collide; key stickiness on a cookie/token, or go stateless (§9A.3) |
+| **Retry without a cap** | Exponential backoff with no max attempts and no replay path | A one-hour dependency outage becomes a retry storm; cap + jitter + an independent reconciliation job (§5B.1) |
+| **The lethal trifecta (agents)** | One agent holding private data, reading untrusted content, and able to send outward | Prompt injection becomes exfiltration; gate inbound and outbound, strip tools to the minimum (§5B.14, §5A.10) |
 
 **The common thread:** every anti-pattern in this list is a pattern from §1-§8 applied without naming the pillar (§0.5) it was supposed to optimize for. "We're using microservices" doesn't tell you what the system is optimized for; "we needed independent deploys per team" does.
 
@@ -1779,6 +2080,7 @@ GoF is the foundational catalog but not the last word. Worth knowing the major e
 | 27 | [OWASP Top 10](https://owasp.org/www-project-top-ten/) | Standard / list | The canonical application-security vulnerability list. Read it if you haven't. |
 | 28 | [Domain Modeling Made Functional](https://pragprog.com/titles/swdddf/domain-modeling-made-functional/) — Scott Wlaschin, 2018 | Book | The FP rebuild of DDD in F#. Worth reading even if you stay in OO; cited in §0.8.5. |
 | 29 | `agentic-frameworks-knowledge-base.md` (external — lives in the Claude project, not this repo) | Sibling doc | Cross-referenced throughout — agent stacks sit on top of the patterns in this doc. |
+| 30 | Arjay (`@arjay_the_dev`) — YouTube system-design shorts and the measured "$12 server" load-test series, 2025–2026 (e.g. *How Many Users Can a $12 Server Handle?*, *I Asked Expert Programmers to Max Out a $12 Server*, *I Ran 4 Databases on the Same $12 Server*, *More CPUs = Better?*, the postmortem videos, ~230 worked-design shorts) | Video corpus (paraphrased; transcripts + diagram frames, Nov 2026) | Source for **§2B** (every measurement is his, on his hardware — order-of-magnitude anchors, not a spec), **§3A**, **§4A**, **§5B**, **§9A**. Extracted via subagents into per-item notes, then synthesized here; career and language-opinion content deliberately excluded. |
 
 ---
 

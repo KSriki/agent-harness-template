@@ -2,6 +2,35 @@
 
 ## 2026-11-14
 
+- **Architecture KB 1.1.0 — capacity numbers + worked examples** (MINOR — additive;
+  no governing file touched). Trigger: the human wants to get better at system
+  design and pointed at Arjay's (`@arjay_the_dev`) channel — ~230 worked-design
+  shorts and a measured "$12 server" load-test series. Pipeline: yt-dlp captions
+  (+480p video for 136 shorts; the long videos' streams were refused by YouTube and
+  that was respected), transcripts + diagram frames → 19 subagent extraction
+  batches → 288 structured notes → synthesized here. 258/274 items had captions;
+  16 were rate-limited and skipped. Paraphrase only; every measurement is tagged as
+  his, on his hardware. Bead agent-harness-template-5a7.
+  - `docs/architecture-patterns-FULL-KB.md` → **1.1.0**: NEW **§2B** capacity
+    (constants, the napkin-math chain with worked sizing, measured single-box
+    ceilings by runtime / DB engine / caching layer / core count, the 64k expert
+    ceiling, seven rules), **§3A** data-access patterns (read/write scaling order,
+    shard-key choice, hot keys, consistent hashing, pooling, N+1, indexes, Bloom,
+    IDs, backups/PITR, expand-contract, engine choice), **§4A** async + real-time
+    shapes (202+job id, queue as absorber, write-then-queue, retry/DLQ/
+    reconciliation, webhooks, hybrid feed, transports by pace, preloading), **§5B**
+    fourteen failure stories → rules + the multi-region EV math, **§9A** ~45 worked
+    examples in seven groups + the growth ladder. §10 anti-pattern table +7 rows;
+    §12 source 30; §0 read guide updated. Frontmatter `derivation` now records that
+    **this copy leads** the Claude-project copy (`docs/README.md` two-consumer rule:
+    re-upload if you want chat parity).
+  - `docs/architecture-patterns.md` → **1.1.0**: NEW **CAPACITY (§2B)** and
+    **WORKED EXAMPLES (§9A)** blocks; SCALING, DATA, COMMUNICATION, RESILIENCE,
+    ANTI-PATTERNS, WHEN-TO-OPEN extended with the decision rules and § pointers.
+    Triggers widened (capacity, how many servers, napkin math, worked example).
+  - Raw material kept outside the repo: `~/Downloads/arjay_the_dev/` (media +
+    captions); per-item notes in the session scratchpad only.
+
 - **`gates/gate-dispatch.sh` resolves the gate from the EDITED file's repo**
   (PATCH for existing single-repo projects — same behaviour; MINOR for
   home-repo sessions — enforcement they did not have). No hook JSON change:

@@ -83,7 +83,7 @@ Needed once?           → just say it in the thread
 steering doc). Naively pasting every skill and doc into context would be ~**3,700
 lines, every turn** — more than **10× the cost**, and *worse* instruction-following,
 because a model given 40 rules follows them worse than one given 6. (That's before
-the ~1,800-line full pattern KB, which is deliberately never pasted — opened only at
+the ~2,100-line full pattern KB, which is deliberately never pasted — opened only at
 a cited § when a decision is expensive to reverse.)
 
 ---

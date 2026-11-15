@@ -1,14 +1,14 @@
 ---
 doc: architecture-patterns
-version: 1.0.0
-updated: 2026-08-17
+version: 1.1.0
+updated: 2026-11-14
 status: active
 source: docs/architecture-patterns-FULL-KB.md
-source_version: 1.0.0
+source_version: 1.1.0
 derivation: compressed
-compression_ratio: 0.14
+compression_ratio: 0.13
 load: on-trigger
-triggers: [architecture, pattern, scaling, database, caching, resilience, sync-vs-async]
+triggers: [architecture, pattern, scaling, database, caching, resilience, sync-vs-async, capacity, how many servers, napkin math, worked example, system design]
 review_after: 2026-11-17
 ---
 
@@ -19,7 +19,7 @@ review_after: 2026-11-17
 > reading a derivation rather than inferring detail this file doesn't carry.
 
 > **Compressed operational version** of `docs/architecture-patterns-FULL-KB.md`
-> (~1,800 lines). This file is **decision rules and triggers**, not exposition —
+> (~2,100 lines). This file is **decision rules and triggers**, not exposition —
 > it is written to be *acted on*, not read linearly.
 >
 > **§ numbers map to the full KB.** When a decision is expensive or irreversible,
@@ -140,6 +140,37 @@ Don't cargo-cult it.
 - **Autoscale `min=2`, never 1** — always a healthy target during deploy/crash.
 - **DB scaling (§2A.3):** read replicas → sharding. Sharding is a big step; be sure.
 - **Elastic vs reserved (§2A.5)** — spiky → elastic; steady → reserved (cheaper).
+- **Scale reads in order (§3A.1):** index → cache (device → CDN → app → DB-side) → read
+  replicas. Caching stops paying when most reads are for *unique* data → replicas.
+- **Scale writes in order:** async (queue) → batch (group commit) → shard. Sharding is
+  the irreversible step; the **shard key** is the decision (§3A.2).
+- **Reactive autoscaling misses known spikes** (~2 min to boot) — pre-scale / pre-warm
+  for a scheduled event (§5B.3).
+
+---
+
+## CAPACITY (§2B) — numbers before boxes
+
+```
+DAU × req/user/day ÷ 10⁵  = avg req/s   → × peak (2–10×) = PEAK req/s (provision for this)
+peak ÷ (per-server cap × 0.7) = servers · peak × reads × (1−hit) = DB reads
+peak × writes ÷ per-shard cap = shards (× replicas) · bytes/day × repl × retention = storage
+```
+
+- **Constants:** 1M req/day ≈ 12 req/s · 99.99 % ≈ 52 min/yr down · users wait ~2–3 s ·
+  run at 70–80 %, never 100 % · **chained availabilities multiply DOWN** (3 managed
+  services ≈ 99.89 %; five nines = a second region).
+- **Measured anchors, one $12 box (1 vCPU / 2 GB), framework defaults, Postgres
+  co-located (§2B.3):** ~750 users (Laravel) … ~2–3k (Python/Node) … ~6.5–7k (Go/Rust),
+  and at the top the **database process is 60 % of CPU, not the language**. In-process
+  caching took Node 2,500 → 4,000 users; caching in the reverse proxy → 5,200. 8× cores
+  ≈ 6.5–8× capacity *if* the runtime spreads (Python needs a process per core) and the
+  DB then becomes >50 % of CPU. Expert ceiling on that box: 64k users, capped by the
+  kernel's connection table.
+- **Rules the numbers bought (§2B.4):** on a small box CPU queueing dies first ·
+  framework overhead → DB process → language, in that order · **p99, never average** ·
+  more servers cannot pass an external rate limit · write the ceiling into the design doc.
+- A benchmark is valid only for the topology it ran on. **Re-measure on your hardware.**
 
 ---
 
@@ -159,6 +190,20 @@ Don't cargo-cult it.
 **CQRS and Event Sourcing are frequently over-applied.** They are not defaults.
 Both are Rung-4-ish complexity. Have a named reason.
 
+**The access-pattern layer (§3A) — where ceilings are actually set:**
+- **Partition / shard key:** cardinality and even distribution over time, never query
+  convenience (`city` → one hot partition; score-range → hot as players improve; the
+  celebrity account breaks a user-id key years later → cache its reads, sub-partition its
+  writes). **Consistent hashing + virtual nodes** for anything you will resize.
+- **Connection pooling** is the usual first real bottleneck; client pools multiply with
+  containers → move the pool server-side (PgBouncer / RDS Proxy).
+- **N+1** → one join. **Indexes** are a read/write trade — index the dominant filter only.
+- **Consistency per field:** money, inventory, permissions → strong; feeds, counts → eventual.
+- **SQLite is a library**: single-process, single-writer, offline-first. Postgres the
+  moment there are concurrent writers or a second app server.
+- **OLAP off OLTP** (replica, warehouse, daily ETL to object storage). **Expand/contract**
+  for live schema changes. **WAL + base backup** for point-in-time recovery; drill restores.
+
 ---
 
 ## COMMUNICATION (§4)
@@ -174,6 +219,15 @@ If a non-critical feature can break a critical path → **you need async.**
   **use Outbox (§3.7)**.
 - **API Gateway (§4.4):** single front door, path routing, auth at the edge.
 - **BFF (§4.5):** one backend per frontend type. Only when clients genuinely diverge.
+- **The async shapes (§4A):** long work → **202 + job id**, poll or webhook · queue as
+  shock absorber (1,000/s in, 300/s drained) · **write-then-queue** when a dependency is
+  rate-capped (its ceiling must not become the user's) · webhooks delivered from a queue
+  with a retry counter → DLQ after ~3 · feeds: push for normal accounts, pull for
+  celebrities, merge at read.
+- **Real-time transport by pace (§4A.7):** WebSocket/TCP when order matters (chat, turn
+  games, CRDT deltas); UDP when a stale update is worthless (shooters) + client
+  prediction + server-authoritative reconciliation; live video = ingest → transcode →
+  chunk → CDN, never direct fan-out.
 
 ---
 
@@ -194,8 +248,16 @@ If a non-critical feature can break a critical path → **you need async.**
 
 ## RESILIENCE (§5)
 
-Rate limiting (429) · circuit breaker · retry **with backoff + jitter** ·
-bulkhead · timeout. **Retries without backoff are a self-DDoS.**
+Rate limiting (429) · circuit breaker · retry **with backoff + jitter + a CAP** ·
+bulkhead · timeout. **Retries without backoff are a self-DDoS; retries without a cap
+turn a one-hour dependency outage into a retry storm** (§5B.1) — pair them with a
+**dead-letter queue** and an **independent reconciliation/replay job**; retries are not
+recovery. **Idempotency** makes retries safe: mutations set absolute state (no toggles);
+payments carry a server-generated key checked in an ACID store before the processor call.
+Autoscale every hop (a sidecar/proxy is its own capacity domain, §5B.2). Multi-region is
+an expected-value decision: ~$1M/yr outage loss vs +20–30 % for a second region vs 2–3×
+for multi-cloud (§5B.15) — and failover fails if its control plane shares the failing
+region. **Restore first, investigate second** (§5B.16).
 
 ---
 
@@ -234,6 +296,24 @@ Shadow traffic (§8.4 — test with prod load, no user risk).
 - **Premature optimization / premature distribution.**
 - **Shared database across services** — couples them at the schema. Kills independence.
 - **Chatty services** — N+1 over the network.
+- **Scaling the fleet against an external rate cap** — more retries, no throughput (§2B.4).
+- **Hash-mod-N placement · convenient partition key · sticky-by-IP · log-the-payload ·
+  uncapped retry** — the §5B postmortems, one row each in §10.
+- **The lethal trifecta** (agent with private data + untrusted input + outbound channel) — §5B.14.
+
+---
+
+## WORKED EXAMPLES (§9A) — when the new problem rhymes with an old one
+
+~45 compact designs in four beats (problem · shape · scaling move · trade): URL
+shortener, hybrid feed, Drive (pre-signed URLs), S3 (consistent hashing, 3 replicas),
+Twitch, Zoom, chess/Clash/Fortnite (in-memory authoritative state, UDP vs WebSocket,
+sticky-by-cookie), Venmo (pooled funds, ledger), Ticketmaster (TTL reservation,
+pre-warm), rate limiter (Redis token bucket), trial-abuse (composite risk score), geo
+(PostGIS index, A\*), ETL ladder, RAG chatbot, durable agents, and **the growth ladder**
+(§9A.8: one $5 VM → split DB → observability → LB → CDN + cache → queue → replicas →
+orchestrator, each step on a *named* failure). Open §9A before designing from scratch;
+the drill is requirements → napkin math (§2B) → API → shape → data layer justified by CAP.
 
 ---
 
@@ -269,6 +349,8 @@ Open `docs/architecture-patterns-FULL-KB.md` at the cited § when:
 - You need the **trade-offs and failure modes**, not just the name
 - You're about to **climb a rung** and want the real cost
 - You need **real-world examples** or the source index (§12)
+- You need a **capacity anchor** (§2B) or a **worked example** that rhymes with the
+  problem (§9A) — cheaper than designing from a blank page
 
 **This file is the index. The KB is the depth. Do not guess from the summary when
 the penalty for being wrong is high.**

@@ -45,7 +45,7 @@ different mechanisms.** Confusing them is the #1 way this setup silently fails.
 The steering doc is ~140 lines of **behavior** — how to work, what to default to,
 when to stop. It applies to *every turn*, so it earns its place in the budget.
 
-The architecture docs are **reference**. The full KB is ~1,800 lines and is
+The architecture docs are **reference**. The full KB is ~2,100 lines and is
 irrelevant to most turns. Loading it always-on would:
 
 1. **Blow the context budget** on material you don't need this turn, and
