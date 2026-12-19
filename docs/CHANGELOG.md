@@ -1,5 +1,19 @@
 # Context Changelog
 
+## 2026-12-19
+
+- **Agent-loop lessons doc** (MINOR, additive; no governing file touched). Trigger:
+  the human watched a breakdown of xQc's first week vibe-coding (YouTube
+  `7_qAsnNL1ig`) and recognized themselves in its bottom-left "software factory
+  trap." NEW `docs/agent-loop-lessons.md` (reference-only): the guardrails ×
+  loop-speed grid, what worked, what didn't (swarm cost, rage-prompting), the four
+  moves, and the five-layer sketch, all paraphrased from the captions. Then applied
+  here: a dated snapshot showing the harness in the factory corner, a gap table per
+  move, operating rules, and **four proposed skill changes left un-applied** for
+  `evolve-harness` (grill-me reference artifact, a fan-out entry check,
+  reverse-direction vocabulary, a harness-vs-product commit kill criterion).
+  `docs/README.md` tier table +1 row.
+
 ## 2026-11-14
 
 - **Architecture KB 1.1.0 — capacity numbers + worked examples** (MINOR — additive;
