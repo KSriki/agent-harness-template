@@ -1,5 +1,13 @@
 # Context Changelog
 
+## 2026-12-31 (c)
+
+- **`Makefile` install wrapper** (MINOR): `make install` / `update` / `dry-run` /
+  `check` around `init.py`'s global flags, so a new machine is clone + `make
+  install`. `CONFIG_DIR=` passes through to `--config-dir`. Tests:
+  `gates/tests/test_makefile.py` (4, run the real targets against a temp dir).
+  README / HARNESS / SETUP install lines now use it.
+
 ## 2026-12-31 (b)
 
 - **Guardrails + steering load machine-wide from the install clone** (MAJOR for

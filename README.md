@@ -14,8 +14,8 @@ Copilot, or anything that reads repo context can consume it.
 **Once per machine** (installs the global toolkit + gate hooks):
 
 ```bash
-git clone <this repo> && cd <clone>
-python3 init.py --link-global --install-hooks --global-claude
+git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
+cd ~/agent-harness && make install    # = python3 init.py --link-global --install-hooks --global-claude
 # restart Claude Code — every project on this machine now has the suite
 ```
 

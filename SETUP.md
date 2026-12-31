@@ -2,10 +2,10 @@
 
 **Three journeys, pick yours:**
 
-1. **New machine** → §0 "global toolkit": clone + `python3 init.py --link-global
-   --install-hooks --global-claude` + restart. Done — every project sees the suite.
-   **Already installed and want the latest?** → §0 "Updating a machine": it's a
-   `git pull` in the clone, plus two commands only in specific cases.
+1. **New machine** → §0 "global toolkit": clone to `~/agent-harness`, then
+   `make install` + restart. Done — every project sees the suite.
+   **Already installed and want the latest?** → `make update` in the clone
+   (`git pull`, then a re-run of the idempotent install).
 2. **New / existing project** → §0 install paths, then §1 wizard (`python3 init.py`) or
    `bash install.sh <project>` → fill Commands → §3
    security → §6 verify it actually loads.
@@ -72,7 +72,7 @@ Because `--link-global` makes **directory symlinks** (`~/.claude/skills` and
 an installed machine is:
 
 ```bash
-cd ~/agent-harness && git checkout main && git pull
+cd ~/agent-harness && git checkout main && make update   # git pull + idempotent re-install
 ```
 
 …and you're done for almost everything. What updates when:

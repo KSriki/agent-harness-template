@@ -20,8 +20,8 @@ pointer. Works with Claude Code, Cursor, Copilot, or anything that reads repo co
 **Once per machine:**
 
 ```bash
-git clone <this repo> ~/agent-harness && cd ~/agent-harness
-python3 init.py --link-global --install-hooks --global-claude
+git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
+cd ~/agent-harness && make install    # `make dry-run` first to preview; `make update` later
 # restart Claude Code → every project on this machine now has the suite
 ```
 
