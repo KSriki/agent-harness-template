@@ -1,5 +1,15 @@
 # Context Changelog
 
+## 2026-12-31 (d)
+
+- **Skills and agents read harness docs through the install link** (PATCH):
+  `architecture-patterns`, `write-design-doc`, `goldfish-review`,
+  `orchestrate-agents`, `design-reviewer` and `trend-scout` cited `docs/…` paths,
+  which resolve in the project the agent runs in. Projects kept stale KB copies
+  just so they would resolve. They now cite `~/.claude/harness/docs/…`. New
+  `harness_lint` check `check_harness_doc_paths` flags a bare harness-doc path in
+  a skill or agent, and `check_links` now verifies `~/.claude/harness/` pointers.
+
 ## 2026-12-31 (c)
 
 - **`Makefile` install wrapper** (MINOR): `make install` / `update` / `dry-run` /

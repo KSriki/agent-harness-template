@@ -148,6 +148,33 @@ def test_links(harness):
     ]
 
 
+def test_harness_doc_paths(harness):
+    """Skills run inside OTHER projects: a bare `docs/x.md` resolves there, not here."""
+    (harness / "docs").mkdir()
+    (harness / "docs/kb.md").write_text("x")
+    (harness / "skills/tdd/SKILL.md").write_text(
+        SKILL.format(name="tdd")
+        + "Open `docs/kb.md`. See [kb](../../docs/kb.md).\n"
+        + "Fine: `~/.claude/harness/docs/kb.md`, `docs/adr/0001.md`, $HARNESS/docs/kb.md\n"
+    )
+    assert v.check_harness_doc_paths(harness) == [
+        "skills/tdd/SKILL.md: docs/kb.md resolves in the project, not the harness"
+        " → use ~/.claude/harness/docs/kb.md",
+        "skills/tdd/SKILL.md: ../../docs/kb.md resolves in the project, not the harness"
+        " → use ~/.claude/harness/docs/kb.md",
+    ]
+
+
+def test_harness_prefixed_pointer_must_exist(harness):
+    (harness / "agents/eng/worker.md").write_text(
+        AGENT.format(name="worker", model="sonnet", skill="tdd")
+        + "`~/.claude/harness/docs/gone.md` `~/.claude/harness/skills/tdd/SKILL.md`\n"
+    )
+    assert v.check_links(harness) == [
+        "agents/eng/worker.md: broken pointer → ~/.claude/harness/docs/gone.md"
+    ]
+
+
 def test_main_exit_codes(harness, capsys):
     (harness / "orchestrator_engine").mkdir()
     (harness / "orchestrator_engine/__init__.py").write_text("")

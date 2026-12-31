@@ -9,7 +9,7 @@ description: >
   worktree isolation mechanism, and the mandatory merged-validation pass.
   Do NOT use to delegate ONE search/research task (just spawn a `code-searcher` /
   `debug-research` subagent), for a single-threaded change (just do it), or to
-  decide architecture (`architecture-patterns`). See `docs/multi-agent-orchestration.md`
+  decide architecture (`architecture-patterns`). See `~/.claude/harness/docs/multi-agent-orchestration.md`
   for the full worked example + diagram.
 ---
 
@@ -128,7 +128,7 @@ no auto-merge, merge-validation.
 **The in-run work graph is native Tasks.** Create one `TaskCreate` per slice with
 `blockedBy` edges and one owner, before dispatch. That's the claim, and it stops
 double-dispatch. The durable tickets stay in the tracker (`prd-to-issues`). Close
-both when a slice merges. Detail and commands: `docs/multi-agent-orchestration.md`
+both when a slice merges. Detail and commands: `~/.claude/harness/docs/multi-agent-orchestration.md`
 §2–§2A.
 
 ## Two ways to drive this
@@ -185,5 +185,5 @@ Two companion rules for long runs:
 
 ## Reference files
 
-- `../../docs/multi-agent-orchestration.md` — read for the diagram, exact worktree
+- `~/.claude/harness/docs/multi-agent-orchestration.md` — read for the diagram, exact worktree
   workflow, a full worked example, and how to invoke it in a Claude Code session.

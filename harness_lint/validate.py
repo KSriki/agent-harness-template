@@ -8,6 +8,9 @@ What each one catches — every check exists because its failure shipped once:
                      (premise-reviewer shipped missing from DEFAULTS → silently ran on inherit)
 - skills index     → a skill absent from the AGENTS.md table is invisible to routing
 - links            → a pointer to a file that doesn't exist (a skill citing a missing doc)
+- harness doc paths → a skill/agent citing a harness doc as bare `docs/x.md`: skills run
+                     in OTHER projects, so that path resolves there (or nowhere) — the
+                     game repo kept stale KB copies just so these would resolve
 """
 
 from __future__ import annotations
@@ -24,6 +27,10 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 # Backticked paths are checked only under the harness-owned trees: `docs/...` in a
 # skill usually names a file in the TARGET project (docs/adr/, docs/plans/), not here.
 BACKTICK_PATH = re.compile(r"`((?:skills|agents)/[^`\s]+)`")
+# Skills and agents reach harness files through the install link, from any project.
+HARNESS_PREFIX = "~/.claude/harness/"
+HARNESS_PATH = re.compile(r"`~/\.claude/harness/([^`\s]+)`")
+BARE_DOC = re.compile(r"(?<![\w/~.$-])((?:\.\./)*docs/[\w./-]+\.(?:md|jsonl))")
 HISTORICAL = {"CHANGELOG.md"}  # records what WAS true; old paths are expected
 PLACEHOLDER = re.compile(r"[<>〈〉*{}$]|\.\.\.|…")
 
@@ -228,6 +235,26 @@ def check_links(root: Path) -> list[str]:
                 (path.parent / clean).exists() or (root / clean.lstrip("./")).exists()
             ):
                 findings.append(f"{path.relative_to(root)}: broken pointer → {target}")
+        for rel in dict.fromkeys(HARNESS_PATH.findall(text)):
+            clean = rel.split("#", 1)[0].rstrip("/.,;:")
+            if clean and not PLACEHOLDER.search(clean) and not (root / clean).exists():
+                findings.append(
+                    f"{path.relative_to(root)}: broken pointer → {HARNESS_PREFIX}{rel}"
+                )
+    return findings
+
+
+def check_harness_doc_paths(root: Path) -> list[str]:
+    findings = []
+    files = [*(root / "skills").rglob("*.md"), *(root / "agents").rglob("*.md")]
+    for path in sorted(p for p in files if "_TEMPLATE" not in p.parts):
+        for target in dict.fromkeys(BARE_DOC.findall(path.read_text())):
+            rel = target.lstrip("./")
+            if (root / rel).is_file():
+                findings.append(
+                    f"{path.relative_to(root)}: {target} resolves in the project, not"
+                    f" the harness → use {HARNESS_PREFIX}{rel}"
+                )
     return findings
 
 
@@ -241,6 +268,7 @@ def run_all(root: Path) -> list[str]:
         + check_model_registry(root, dict(DEFAULTS))
         + check_skills_index(root)
         + check_links(root)
+        + check_harness_doc_paths(root)
     )
 
 

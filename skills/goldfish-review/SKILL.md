@@ -109,8 +109,8 @@ feature section's line range:
   chosen rung justified by a named failure of the one below?), reversibility,
   coupling, the cross-cutting constraints (security · observability · cost ·
   scale · testing), and the recorded rejected alternative. It judges against
-  [`docs/architecture-patterns.md`](../../docs/architecture-patterns.md) and
-  [`docs/design-doc-template.md`](../../docs/design-doc-template.md) — you
+  `~/.claude/harness/docs/architecture-patterns.md` and
+  `~/.claude/harness/docs/design-doc-template.md` — you
   don't need to open either to run this skill.
 - `security-reviewer` — **only if** the doc crosses a trust boundary (network,
   auth, secrets, untrusted input, a new dependency). Otherwise skip and say so

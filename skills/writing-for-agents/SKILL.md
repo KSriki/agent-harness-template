@@ -82,8 +82,8 @@ the positive target.
 
 ## 5. Pruning
 
-- **Single source of truth.** Duplication is how two copies drift (this repo's
-  docs/README.md discipline — same rule, smaller scale).
+- **Single source of truth.** Duplication is how two copies drift (this harness's
+  docs-index discipline — same rule, smaller scale).
 - **The environment is a source of truth.** A doc restating `package.json` is a
   **cache** — cache only what the agent *cannot find by looking*.
 - **Sediment:** lines that were once load-bearing and now aren't. Check relevance,

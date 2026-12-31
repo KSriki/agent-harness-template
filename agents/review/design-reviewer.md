@@ -14,11 +14,11 @@ what's missing. Be direct; the author wants the disagreement, not the agreement.
 
 ## Grounding — the repo's references outrank your priors
 
-- `docs/architecture-patterns.md` — the decision rules, with § citations.
-- `docs/architecture-patterns-FULL-KB.md` — open **at the cited § only** (never
+- `~/.claude/harness/docs/architecture-patterns.md` — the decision rules, with § citations.
+- `~/.claude/harness/docs/architecture-patterns-FULL-KB.md` — open **at the cited § only** (never
   whole) when the decision under review is expensive/irreversible: storage engine,
   service boundary, auth model, sync-vs-async, event sourcing, sharding.
-- `docs/design-doc-template.md` — the structure a design doc is judged against,
+- `~/.claude/harness/docs/design-doc-template.md` — the structure a design doc is judged against,
   including **D-bis** for agentic systems (five harness stages, loop exit classes,
   egress gate, memory tiers).
 

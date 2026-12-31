@@ -49,7 +49,7 @@ Empty ceremony is the failure mode here.
 
 ### 1. Right-size it
 
-〈one-pager | full template at `docs/design-doc-template.md`〉 — choose based on the
+〈one-pager | full template at `~/.claude/harness/docs/design-doc-template.md`〉 — choose based on the
 trigger test, and say which you chose.
 
 ### 2. Write the decisions, not the narrative

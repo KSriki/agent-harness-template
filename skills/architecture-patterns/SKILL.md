@@ -27,9 +27,9 @@ skill routes you to the right pattern and the right depth of reading.
 
 ## The two-tier reference
 
-1. **`docs/architecture-patterns.md`** — compressed agent reference. Decision rules
+1. **`~/.claude/harness/docs/architecture-patterns.md`** — compressed agent reference. Decision rules
    and triggers. **Read this first.** It covers most decisions.
-2. **The full KB** (`docs/architecture-patterns-FULL-KB.md`, ~2,100
+2. **The full KB** (`~/.claude/harness/docs/architecture-patterns-FULL-KB.md`, ~2,100
    lines) — the depth. **Open it at the cited § when the penalty for being wrong is
    high.**
 
@@ -68,7 +68,7 @@ observability, evals, cost variance, containment).
 
 ### 4. Look up the pattern
 
-Open `docs/architecture-patterns.md`. Find the decision. Note the **§ reference**.
+Open `~/.claude/harness/docs/architecture-patterns.md`. Find the decision. Note the **§ reference**.
 
 ### 5. Penalty for being wrong?
 

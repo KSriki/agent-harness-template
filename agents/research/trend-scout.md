@@ -52,7 +52,7 @@ answer.** Manufacturing churn is a failure, not thoroughness.
 
 Read, so every proposal is targeted rather than generic:
 - `AGENTS.md` — the **stack**, the architecture rung, the repo rules, the guardrails.
-- `docs/engineering-steering-doc.md` — the stack **defaults** and preferences (§7 etc.).
+- `~/.claude/harness/docs/engineering-steering-doc.md` — the stack **defaults** and preferences (§7 etc.).
 - `skills/` and `agents/` — what already exists (so you don't propose a duplicate).
 - Lockfiles — the **installed versions**, so "there's a new major" is checked, not guessed.
 
