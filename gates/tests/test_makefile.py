@@ -30,6 +30,15 @@ def test_install_sets_up_links_hooks_and_imports(tmp_path):
     )
 
 
+def test_install_does_not_build_a_file_from_install_sh(tmp_path):
+    """make's built-in `%: %.sh` rule turns `make install` into `cp install.sh install`
+    (GNU Make 3.81, even for a .PHONY target). The Makefile must cancel it."""
+    stray = REPO / "install"
+    stray.unlink(missing_ok=True)
+    assert make("install", f"CONFIG_DIR={tmp_path}").returncode == 0
+    assert not stray.exists()
+
+
 def test_install_twice_changes_nothing(tmp_path):
     make("install", f"CONFIG_DIR={tmp_path}")
     before = (tmp_path / "CLAUDE.md").read_text()
