@@ -86,8 +86,9 @@ is a dependency decision (guardrail 3).
 - `github-actions-gate.yml` — Layer 3 template. Copy to
   `<project>/.github/workflows/gate.yml`, fill the setup slot. Then enable **branch
   protection** requiring the `gate` check — that's the step that makes red-means-no-merge physics.
-- `global-CLAUDE.md` — optional tiny machine-wide baseline (`init.py --global-claude`),
-  for sessions in projects that don't carry the harness context yet.
+- `global-CLAUDE.md` — the machine-wide baseline (`init.py --global-claude`). The
+  installer appends an @-import block that loads `docs/guardrails.md` + the steering
+  doc in every session, through the `~/.claude/harness` link.
 
 ## Honest limits
 

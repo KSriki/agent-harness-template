@@ -56,9 +56,10 @@ cd ~/agent-harness && python3 init.py --link-global
   restart Claude Code. New skills you add to the repo appear automatically (linked,
   not copied). Override the location with `--config-dir <path>` or `$CLAUDE_CONFIG_DIR`.
 - Re-runnable and safe: it won't clobber an existing real `~/.claude/skills` dir.
-- **This gives you the skills/subagents everywhere — NOT the guardrails.** Those ride
-  in each project's committed `AGENTS.md`. Global toolkit + per-project context is the
-  intended split.
+- **Add `--global-claude` and the guardrails + steering doc load everywhere too.** It
+  links `~/.claude/harness` → this clone and appends an @-import block to
+  `~/.claude/CLAUDE.md` (your own lines are kept; a `.bak` is written). Projects carry
+  no copy of either file.
 - Per-project context is optional. If a project wants it, run `bash install.sh <project>`
   or `python3 init.py` from the clone. Nothing in the harness requires a per-project config
   doc.
@@ -82,8 +83,9 @@ cd ~/agent-harness && git checkout main && git pull
 | Subagents (`agents/`) | ✅ automatically (symlinked) | never |
 | Gate logic (`gates/gate-dispatch.sh`, `gates/pre_tool_guard.py`) | ✅ automatically (resolved through the symlink at runtime) | never |
 | Hook **definitions** in `~/.claude/settings.json` | ❌ (merged copy) | re-run `python3 init.py --install-hooks` only when a release changes the hook JSON itself (the CHANGELOG will say so) |
-| Machine-wide `CLAUDE.md` baseline | ❌ (copied once, never overwritten — deliberately: it may carry your edits) | diff against the repo's template and merge by hand if you want the new baseline |
-| **Per-project** files (`AGENTS.md`, guardrails, `.claude/gate.sh`, CI workflow) | ❌ (committed copies in each project) | update per project, per PR — guardrails changing by reviewed diff in each repo is the design (guardrail 6), not a missing feature |
+| Guardrails + steering doc (`docs/guardrails.md`, `docs/engineering-steering-doc.md`) | ✅ automatically (@-imported through `~/.claude/harness`) | never |
+| Machine-wide `CLAUDE.md` itself | ❌ (your file; the import block is appended once) | only if you want the template's baseline lines |
+| **Per-project** files (`AGENTS.md`, `.claude/gate.sh`, CI workflow) | ❌ (committed in each project) | update per project, per PR. A project that still has its own copy of the guardrails or steering doc: delete the copy; it now loads twice |
 
 Restart Claude Code (or start a new session) after pulling — running sessions
 loaded their skills at startup. Verify with `ls -l ~/.claude/skills` (should
@@ -112,7 +114,7 @@ python3 init.py --install-hooks     # once per machine: PreToolUse guard (every 
                                     # PostToolUse (lint, fast) + Stop (full gate:
                                     # lint·types·tests·coverage) — the gate hooks no-op
                                     # until a project defines .claude/gate.sh
-python3 init.py --global-claude     # optional: tiny machine-wide CLAUDE.md baseline
+python3 init.py --global-claude     # guardrails + steering imports in ~/.claude/CLAUDE.md (needs --link-global)
 ```
 
 Per project, the only file the gate needs is `.claude/gate.sh` (the single source

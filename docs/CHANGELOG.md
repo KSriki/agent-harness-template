@@ -1,5 +1,23 @@
 # Context Changelog
 
+## 2026-12-31 (b)
+
+- **Guardrails + steering load machine-wide from the install clone** (MAJOR for
+  always-on context; human decision: "every project @-imports steering + guardrails
+  from ~/agent-harness"). Trigger: the game project ran its own copies (steering
+  1.0.0) and never received harness updates.
+  - NEW `docs/guardrails.md`: the six guardrails moved verbatim out of `AGENTS.md`
+    (paths made skill/agent names so they read correctly in any project).
+  - `init.py --link-global` also links `~/.claude/harness` → the clone root.
+    `--global-claude` appends a marked @-import block (guardrails + steering) to
+    `~/.claude/CLAUDE.md`, keeping the user's lines and writing `CLAUDE.md.bak`;
+    re-runs are no-ops. Tests: `gates/tests/test_global_install.py` (8).
+  - `AGENTS.md` no longer imports the steering doc or holds the guardrails; it
+    points to the global copies. `gates/global-CLAUDE.md` trimmed to what the
+    imports don't cover.
+  - SETUP.md update table: guardrails + steering now update on `git pull`.
+  - Not done here: deleting the game project's own copies (its repo, its PR).
+
 ## 2026-12-31
 
 - **Beads retired; GitHub Issues + Claude Code native Tasks + auto-memory replace it**

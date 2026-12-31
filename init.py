@@ -427,8 +427,14 @@ def link_global(config_dir: str | None = None, *, dry_run: bool = False) -> int:
     if dry_run:
         print(yellow("  --dry-run: nothing will be written.\n"))
 
-    for name in ("skills", "agents"):
-        s = src / name
+    # skills/ + agents/ load natively; harness → the clone root, so the global
+    # CLAUDE.md can @-import docs/guardrails.md + the steering doc wherever the
+    # clone lives (see install_global_claude).
+    for name, s in (
+        ("skills", src / "skills"),
+        ("agents", src / "agents"),
+        ("harness", src),
+    ):
         if not s.is_dir():
             print(yellow(f"  ! {name}/ not found in {src} — skipped"))
             continue
@@ -465,7 +471,7 @@ def link_global(config_dir: str | None = None, *, dry_run: bool = False) -> int:
         )
         print(
             dim(
-                "  Per-project context (AGENTS.md) stays per-repo — run `python3 init.py` there."
+                "  Guardrails + steering load machine-wide once --global-claude adds the imports."
             )
         )
         print(
@@ -595,34 +601,54 @@ def install_hooks(config_dir: str | None = None, *, dry_run: bool = False) -> in
     return 0
 
 
+GLOBAL_IMPORTS = ("docs/guardrails.md", "docs/engineering-steering-doc.md")
+IMPORT_BEGIN = "<!-- BEGIN agent-harness imports (init.py --global-claude) -->"
+IMPORT_END = "<!-- END agent-harness imports -->"
+
+
+def _import_block(target: Path) -> str:
+    lines = [f"@{target / 'harness' / rel}" for rel in GLOBAL_IMPORTS]
+    return "\n".join([IMPORT_BEGIN, *lines, IMPORT_END]) + "\n"
+
+
 def install_global_claude(
     config_dir: str | None = None, *, dry_run: bool = False
 ) -> int:
-    """Copy gates/global-CLAUDE.md → the global CLAUDE.md, if none exists.
-    Never overwrites — a user's existing global context is theirs."""
+    """Make every session on this machine load the harness's guardrails + steering.
+
+    No global CLAUDE.md yet → copy gates/global-CLAUDE.md, then add the import
+    block. One already exists → keep every line of it, back it up to
+    CLAUDE.md.bak, and append the import block. The block @-imports through the
+    ~/.claude/harness link (made by --link-global), so a `git pull` in the clone
+    updates every project. Re-running is a no-op once the block is present."""
     src = Path(__file__).resolve().parent / "gates" / "global-CLAUDE.md"
     target = Path(
         config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude")
     ).expanduser()
     dest = target / "CLAUDE.md"
+    block = _import_block(target)
 
-    rule("Install global CLAUDE.md baseline")
+    rule("Install global CLAUDE.md (guardrails + steering imports)")
     print(dim(f"  {dest}"))
-    if dest.exists():
-        print(
-            yellow(
-                "  ! a global CLAUDE.md already exists — left as-is (merge by hand if wanted)"
-            )
-        )
+    existing = dest.read_text() if dest.exists() else None
+    if existing is not None and IMPORT_BEGIN in existing:
+        print(f"  {green('✓')} imports already present — nothing to do")
         return 0
     if dry_run:
-        print(yellow("  --dry-run: would create it. Nothing written."))
+        print(yellow("  --dry-run: would add the import block. Nothing written."))
+        print(dim("    " + block.replace("\n", "\n    ")))
         return 0
     target.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dest)
-    print(
-        f"  {green('✓')} created — loads in every session on this machine. Keep it tiny."
-    )
+    if existing is None:
+        dest.write_text(src.read_text().rstrip("\n") + "\n\n" + block)
+        print(f"  {green('✓')} created — loads in every session on this machine.")
+    else:
+        shutil.copy2(dest, target / "CLAUDE.md.bak")
+        sep = "" if existing.endswith("\n") else "\n"
+        dest.write_text(existing + sep + "\n" + block)
+        print(f"  {green('✓')} appended the import block (backup: CLAUDE.md.bak)")
+    if not (target / "harness").exists():
+        print(yellow("  ! ~/.claude/harness is missing — run --link-global too"))
     return 0
 
 

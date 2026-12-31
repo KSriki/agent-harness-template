@@ -120,7 +120,7 @@ repo/
 │   ├── secret_scan.py           #   stdlib secret scan; vendored into projects as .claude/secret_scan.py
 │   ├── gate.sh.template         #   per-project gate: lint · types · TESTS · COVERAGE
 │   ├── github-actions-gate.yml  #   CI runs the same gate; branch protection = physics
-│   └── global-CLAUDE.md         #   optional tiny machine-wide baseline
+│   └── global-CLAUDE.md         #   machine-wide baseline; installer adds guardrails + steering imports
 │
 ├── harness_lint/                # validates the agent layer is WIRED: frontmatter · preloads ·
 │                                #   models.py registry · AGENTS.md skills table · pointers
