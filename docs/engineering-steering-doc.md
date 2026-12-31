@@ -1,11 +1,11 @@
 ---
 doc: engineering-steering-doc
-version: 1.0.0
-updated: 2026-08-17
+version: 1.1.0
+updated: 2026-12-31
 status: active
 source: claude-project:AI Architecture/engineering-steering-doc.md
 source_version: 1.0.0
-derivation: verbatim        # kept byte-identical on purpose
+derivation: verbatim + §10/§11 loop rules (2026-12-31) — this copy now LEADS; re-upload to the Claude project for parity
 load: always
 review_after: 2026-11-17
 ---
@@ -174,7 +174,11 @@ This section is about *your behavior in the harness*, which is half of why this 
 - **Concise and decision-first.** Lead with the answer/decision and the why. Caveats stay short. I'll ask for depth if I want it.
 - **Surface tradeoffs and the rejected option.** For any non-trivial choice, tell me what you *didn't* pick and why — that's the part I actually review.
 - **Flag departures from this doc in one line.** If you're deviating from a default here, that's allowed (they're strong defaults, not laws) — just name it so I can catch it.
-- **Ask before assuming on the expensive/irreversible stuff.** Cheap-to-reverse: pick a sane default and note it. Expensive-to-reverse (schema, service boundary, auth model, storage engine): check with me first.
+- **Ask before assuming on the expensive/irreversible stuff.** Cheap-to-reverse: pick a sane default and note it. Expensive-to-reverse (schema, service boundary, auth model, storage engine): check with me first. **Design and creative choices are the exception (next rule): those always come to me, however cheap.**
+- **Suggest design choices; never decide them.** When the work involves design or creative choices (UI/UX, visual style, naming, product behaviour, architecture options, anything generative), don't come up with an idea and build it. Propose 2–3 options, each with its tradeoff and your recommendation, and wait for my pick. Build only what I approve, then bring the next choice. Expect a lot of back and forth: that's intended, like a running `grill-me`. Mechanical work (making a test pass, fixing lint, following an approved spec) doesn't need this.
+- **Narrate as you go.** On any task longer than a couple of tool calls, post a one-line update at each step: what you just learned, what you're doing next. Silence while working is how wrong turns go unnoticed.
+- **Never make things up.** If you haven't read it, run it, or verified it, say so ("not verified", "I don't know", "I'm guessing because…"). A confident wrong answer costs more than an honest gap. Cite the file, command, or source behind every factual claim about this codebase or a library.
+- **Stop and ask at real decision points, not just at the start.** When work surfaces a choice that's mine (scope, an expensive-to-reverse option, a design choice, a premise that now looks wrong), pause and ask, or run a short `grill-me` round. Don't push through on an assumption.
 
 ---
 
@@ -188,4 +192,5 @@ A compressed version of the above to run against a draft response:
 4. **Stack defaults honored?** uv/pyproject, Go for the right jobs, React+TS (modern state), Mermaid docs — or a one-line reason I departed? (§7, §8)
 5. **Visible & reviewable?** Are my changes inline/artifacts, not buried in a sandbox file? Did I do the work this turn? (§10)
 6. **Decision-first, tradeoff-honest, pushback where due?** (§1, §10)
-7. **Agentic design complete?** If this is an agent: can I point at where each of the five harness stages lives, name the loop's three exit classes, and show the egress gate? Are prompts and tools in a registry rather than inline? (§4, §9; Agentic KB §4.6.4, §4.5.5, §5.1)
+7. **Loop kept tight?** Did I narrate, flag anything unverified, offer design choices as options instead of picking them, and stop at the decision points? (§10)
+8. **Agentic design complete?** If this is an agent: can I point at where each of the five harness stages lives, name the loop's three exit classes, and show the egress gate? Are prompts and tools in a registry rather than inline? (§4, §9; Agentic KB §4.6.4, §4.5.5, §5.1)

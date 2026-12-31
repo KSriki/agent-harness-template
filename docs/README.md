@@ -30,11 +30,11 @@ different mechanisms.** Confusing them is the #1 way this setup silently fails.
 | `engineering-steering-doc.md` | **ALWAYS-ON** | Every turn. Imported by `AGENTS.md`. |
 | `architecture-patterns.md` | **On-demand** | Via the `architecture-patterns` skill |
 | `design-doc-template.md` | **On-demand** | Via the `write-design-doc` skill |
+| `choosing-a-setup.md` | **On-demand** | Problem shape → smallest setup (one thread, subagent, sessions, workers, team, script). Pointed to from `AGENTS.md` |
 | `multi-agent-orchestration.md` | **On-demand** | Via the `orchestrate-agents` skill |
 | `agents/work-types.md` | **On-demand** | Universal work classification — read by entry points (orchestrator step 2, main thread) at classify time |
 | `workflows.md` | **On-demand** | Diagrams of the common paths (spine, feature, bug, architecture, testing) — pictures over the canonical files |
 | `evals.md` | **On-demand** | Human manual for the eval runner (`evals/`) — agents route via the `eval-harness` skill |
-| `beads.md` | **On-demand** | Human manual for the Beads tracker — mental model, sync architecture, `bd human`, lock gotchas; agents get theirs from `bd prime` |
 | `agent-loop-lessons.md` | **Reference-only** | Fast loop + constrained sandbox beats the software factory; the four moves, applied to this harness, with proposed (not applied) skill changes |
 | `architecture-patterns-FULL-KB.md` | **Reference-only** | Opened at a cited § — never read whole |
 | `agentic-frameworks-knowledge-base.md` | **Reference-only · NOT in this repo** | Lives in the Claude project; steering cites "Agentic KB §x" — if it isn't attached, say so rather than guessing its content |

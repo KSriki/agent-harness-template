@@ -6,8 +6,8 @@
    --install-hooks --global-claude` + restart. Done — every project sees the suite.
    **Already installed and want the latest?** → §0 "Updating a machine": it's a
    `git pull` in the clone, plus two commands only in specific cases.
-2. **New / existing project** → §0 install paths, then §1 wizard (or the
-   `setup-harness` skill from inside the project) → fill Commands → §3
+2. **New / existing project** → §0 install paths, then §1 wizard (`python3 init.py`) or
+   `bash install.sh <project>` → fill Commands → §3
    security → §6 verify it actually loads.
 3. **Many repos, one team** → the `home-repo` skill: one repo that holds the
    shared skills + settings (via `install.sh`) and points at the rest; agents
@@ -59,10 +59,9 @@ cd ~/agent-harness && python3 init.py --link-global
 - **This gives you the skills/subagents everywhere — NOT the guardrails.** Those ride
   in each project's committed `AGENTS.md`. Global toolkit + per-project context is the
   intended split.
-- To set up that per-project context, just run the **`setup-harness` skill** inside
-  the project — it scaffolds `AGENTS.md` + `CLAUDE.md` + `docs/` from your global harness,
-  no installer script needed. (The scripted `bash install.sh <project>` still works if you
-  prefer.)
+- Per-project context is optional. If a project wants it, run `bash install.sh <project>`
+  or `python3 init.py` from the clone. Nothing in the harness requires a per-project config
+  doc.
 
 ### Updating a machine (the pull-through model)
 
@@ -116,8 +115,10 @@ python3 init.py --install-hooks     # once per machine: PreToolUse guard (every 
 python3 init.py --global-claude     # optional: tiny machine-wide CLAUDE.md baseline
 ```
 
-Per project, `setup-harness` installs `.claude/gate.sh` (the single source of
-truth for "done" — the hooks and CI both run it) and `.github/workflows/gate.yml`.
+Per project, the only file the gate needs is `.claude/gate.sh` (the single source
+of truth for "done": the hooks and CI both run it). Copy `gates/gate.sh.template` and
+fill in the project's commands. For CI, copy `gates/github-actions-gate.yml` to
+`.github/workflows/gate.yml`.
 Then enable **branch protection requiring the `gate` check** — that setting, not any
 file, is what makes "PRs do not merge on red" un-bypassable.
 
@@ -202,7 +203,6 @@ skills/
   observability/        ← delete if something else owns prod monitoring + on-call
   review-pr/            ← keep if you review PRs (you do)
   orchestrate-agents/   ← keep if you ship with parallel agents (the multi-agent setup)
-  setup-harness/        ← keep; the per-project first pass: context + gate + CI + tracker + config doc
   grill-me/ wayfinder/ write-a-prd/ prd-to-issues/ tdd/   ← the SDLC loop (steering §4.5)
   codebase-design/ domain-modeling/ improve-codebase-architecture/ handoff/  ← design vocab + upkeep
   graphify/             ← delete if you don't use the graphify CLI (needs `uv tool install graphifyy`)

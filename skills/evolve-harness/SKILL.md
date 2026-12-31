@@ -68,8 +68,7 @@ Where does it belong — if anywhere?
 **Always-on additions pay rent forever.** Adding a line to an always-on file
 (the steering doc, `AGENTS.md` top matter) requires **naming what you remove or
 demote to a lower tier in the same diff** — the budget holds. If nothing can be
-demoted, the rule probably isn't universal: route it to a skill, an agent file,
-or the repo's `harness-config.md`.
+demoted, the rule probably isn't universal: route it to a skill or an agent file.
 
 **Default answer to "should this be a *new* skill?" is often "no — extend an
 existing one."** Overlapping skills are the #1 failure mode: the model opens the

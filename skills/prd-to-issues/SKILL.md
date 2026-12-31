@@ -41,12 +41,13 @@ independently demoable — not a horizontal "do all the schema" slice.
 4. **Quiz the human.** Present the breakdown as a numbered list; per ticket show
    **Title · Blocked by · What it delivers.** Ask: granularity right? blocking edges
    correct? merge or split any? Iterate until approved.
-5. **Publish to the tracker** 〈GitHub/GitLab via native blocking / sub-issue links ·
-   **Beads**: `bd create "<title>" -p <prio>` per ticket + `bd dep add <child> <blocker>`
-   per edge · or local files under `.scratch/<feature-slug>/issues/NN-slug.md`,
-   numbered in dependency order〉. Apply **`ready-for-agent`** unless told otherwise
-   (on Beads the label is unnecessary — membership in `bd ready` IS the signal).
-   Work the **frontier** (any ticket whose blockers are all done; Beads computes it).
+5. **Publish to the tracker** 〈**GitHub** (default): `gh issue create` per ticket,
+   then a native "blocked by" dependency per edge and a sub-issue link to the
+   parent · GitLab: the same via `glab` · or local files under
+   `.scratch/<feature-slug>/issues/NN-slug.md`, numbered in dependency order〉.
+   Apply **`ready-for-agent`** unless told otherwise. Work the **frontier**: any
+   ticket whose blockers are all closed
+   (`gh issue list --search "is:open label:ready-for-agent -is:blocked"`).
    **Do NOT close or modify any parent issue.**
 
    **Stacked PRs (GitHub, public preview since 2026-07):** a *dependent* ticket

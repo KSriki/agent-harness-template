@@ -17,8 +17,9 @@ description: >
 
 # Wayfinder: chart the decisions before you build
 
-> Tracker note: on a Beads-tracked project (`bd`), the map and decision tickets are
-> beads — edges via `bd dep add`, the unblocked frontier via `bd ready`.
+> Tracker note: on GitHub (the default), the map is a parent issue and each decision
+> is a sub-issue. Edges are native "blocked by" dependencies, and the unblocked
+> frontier is `gh issue list --search "is:open -is:blocked"`.
 
 > Adapted from `mattpocock/skills` (MIT) — reimplemented in this repo's style.
 

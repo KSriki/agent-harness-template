@@ -54,6 +54,11 @@ The steering doc governs *how* you work — it is **always on**.
 Architecture references load **on demand** via skills (see the skills table).
 The rules below are what's *specific to this repo* and cannot be inferred.
 
+**Before multi-step work, pick the smallest setup that fits the problem:** one
+thread by default; a subagent for big reads with short answers; separate sessions
+for independent PRs; parallel workers or a team only when you can name what fails
+without them. Table: `docs/choosing-a-setup.md` (read it on demand, don't import it).
+
 ## Commands
 
 <!-- The single highest-value section. Facts the model CANNOT guess.
@@ -214,89 +219,30 @@ Skills load on demand; you do not need to read them until the task matches.
 | `handoff` | Compact the session into a doc a fresh agent can resume from |
 | `graphify` | STRUCTURE questions over the code graph: "how does X reach Y", blast radius, hubs |
 | `evolve-harness` | Turning a repeated correction / researched practice into a **human-gated** harness change |
-| `setup-harness` | Per-project first pass: scaffold context (AGENTS.md + CLAUDE.md + docs), gate + CI, tracker, config doc |
 | `harness-help` | "Where do I add a rule / change the gate / customize X?" — routes to the file + section |
 | `goldfish-review` | Fresh-context review of a WRITTEN spec/design doc before tickets: comprehension → critique → readiness, findings resolved with the human |
 | `drift-report` | Check `docs/design/` (or any doc set) against the live code; divergences only → tickets |
 | `home-repo` | One repo holding shared skills/steering that points at the other repos; set it up or operate from it |
 | 〈`…`〉 | 〈…〉 |
 
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:970c3bf2 -->
-## Beads Issue Tracker
+## Work tracking, memory, and session close
 
-This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
+Three stores, one job each. Don't put a fact in two of them.
 
-### Quick Reference
+| What | Where | How |
+|---|---|---|
+| Durable work: features, bugs, decisions, follow-ups | **GitHub Issues** (`gh`) | Labels: `needs-triage` · `needs-info` · `ready-for-agent` · `ready-for-human` · `wontfix`. Blocking edges use GitHub's native issue dependencies. The frontier is `gh issue list --search "is:open label:ready-for-agent -is:blocked"`. |
+| The work graph for one run or team | **Claude Code native Tasks** (`TaskCreate` / `TaskUpdate`, `blockedBy`) | Scoped to the run. Shared across sessions only when a run sets `CLAUDE_CODE_TASK_LIST_ID`. Anything that outlives the run becomes an issue. |
+| Cross-session facts ("we evaluated X: AVOID, because…") | **Claude Code auto-memory** | One file per fact, updated in place. Not for run state (`.orchestrator/`) or fleet learnings (`learnings.jsonl`). |
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
-```
+A decision that needs the human gets the `ready-for-human` label and a comment
+with the evidence. Agents never resolve it themselves.
 
-### Rules
+**Git policy (conservative by default):** don't commit, push, or open a PR unless
+the current request asks. At handoff, report changed files, gate results, and
+the commands you'd run next. If a push or sync is blocked, stop and report the
+exact command and error.
 
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
-- Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
-
-## Agent Context Profiles
-
-The managed Beads block is task-tracking guidance, not permission to override repository, user, or orchestrator instructions.
-
-- **Conservative (default)**: Use `bd` for task tracking. Do not run git commits, git pushes, or Dolt remote sync unless explicitly asked. At handoff, report changed files, validation, and suggested next commands.
-- **Minimal**: Keep tool instruction files as pointers to `bd prime`; use the same conservative git policy unless active instructions say otherwise.
-- **Team-maintainer**: Only when the repository explicitly opts in, agents may close beads, run quality gates, commit, and push as part of session close. A current "do not commit" or "do not push" instruction still wins.
-
-## Session Completion
-
-This protocol applies when ending a Beads implementation workflow. It is subordinate to explicit user, repository, and orchestrator instructions.
-
-1. **File issues for remaining work** - Create beads for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **Handle git/sync by active profile**:
-   ```bash
-   # Conservative/minimal/default: report status and proposed commands; wait for approval.
-   git status
-
-   # Team-maintainer opt-in only, unless current instructions forbid it:
-   git pull --rebase
-   bd dolt push
-   git push
-   git status
-   ```
-5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
-
-**Critical rules:**
-- Explicit user or orchestrator instructions override this Beads block.
-- Do not commit or push without clear authority from the active profile or the current user request.
-- If a required sync or push is blocked, stop and report the exact command and error.
-<!-- END BEADS INTEGRATION -->
-
-<!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
-## Beads Issue Tracker
-
-Use Beads (`bd`) for durable task tracking in repositories that include it. Use the `beads` skill at `.agents/skills/beads/SKILL.md` (project install) or `~/.agents/skills/beads/SKILL.md` (global install) for Beads workflow guidance, then use the `bd` CLI for issue operations.
-
-### Quick Reference
-
-```bash
-bd ready                # Find available work
-bd show <id>            # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>           # Complete work
-bd prime                # Refresh Beads context
-```
-
-### Rules
-
-- Use `bd` for all task tracking; do not create markdown TODO lists.
-- Run `bd prime` when Beads context is missing or stale. Codex 0.129.0+ can load Beads context automatically through native hooks; use `/hooks` to inspect or toggle them.
-- Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
-<!-- END BEADS CODEX SETUP -->
+**Session close:** file issues for remaining work · run the gate if code changed
+· close or update the issues you worked · hand off (summary, validation, what's
+blocked).

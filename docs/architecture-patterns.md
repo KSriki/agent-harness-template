@@ -1,10 +1,10 @@
 ---
 doc: architecture-patterns
-version: 1.1.0
-updated: 2026-11-14
+version: 1.2.0
+updated: 2026-12-31
 status: active
 source: docs/architecture-patterns-FULL-KB.md
-source_version: 1.1.0
+source_version: 1.2.0
 derivation: compressed
 compression_ratio: 0.13
 load: on-trigger
@@ -80,6 +80,11 @@ For anything with a model in it. **The most-skipped decision in agentic systems.
   non-deterministic, harder to test. If it's routing/validating/parsing, that's code.
 - **Push logic into deterministic code.** Every branch you move out of the model is
   a branch you unit-test for free, forever.
+- **Unattended agents (§0.9.8):** a scheduled/overnight agent gets a **dead-man's
+  switch**: it writes a success marker, and a separate deterministic check alerts on
+  a missing one. Wide mechanical tool chains → **Code Mode** (one sandboxed script,
+  only the result enters context). Concurrent events on one entity → **lanes**
+  keyed by resource ID (in a fleet: one worker per worktree/ownership boundary).
 
 ---
 

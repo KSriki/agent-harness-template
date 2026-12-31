@@ -81,7 +81,6 @@ repo/
 │   ├── writing-for-agents/      #   ← the craft of agent-facing docs (pointers, pruning)
 │   ├── wait-what/               #   ← user-invoked: re-pitch the last answer plainly
 │   ├── evolve-harness/          #   ← grow the harness itself (human-gated)
-│   ├── setup-harness/           #   ← per-project first pass: context + gate + CI + tracker + config doc
 │   ├── goldfish-review/         #   ← fresh-context review of a WRITTEN spec before tickets (EGM)
 │   ├── drift-report/            #   ← design docs vs live code: divergences only → tickets
 │   └── home-repo/               #   ← one repo with shared skills + pointers to every other repo

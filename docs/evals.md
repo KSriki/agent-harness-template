@@ -214,8 +214,7 @@ unvalidated judge makes every downstream number decoration.
 **Swap providers / port to another project** — the runner is a template
 deliverable: copy `evals/`, replace `golden/`, `prompts/`, and `config.json`
 with the target project's suites, and (if not using the `claude` CLI) rewrite
-the one function in `runners/model.py`. `setup-harness` ships it to new
-projects.
+the one function in `runners/model.py`.
 
 ## Operational rules, restated
 

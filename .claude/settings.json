@@ -1,8 +1,5 @@
 {
-  "//": "Guardrail 6, OS-enforced (isolation survey P2, 2026-08-19): edits to the",
-  "//2": "files that govern agent behavior prompt the human — the gate mechanized,",
-  "//3": "not a new rule. 'ask' (not 'deny') so evolve-harness can still draft diffs.",
-  "//4": "SessionStart hook is bd's (Beads context priming) — diff this file after",
+  "//4": "No SessionStart hook (Beads removed 2026-12-31). Diff this file after",
   "//5": "any install: hooks here are the npm-worm persistence slot (P4).",
   "//6": "Runtime subagent caps (survey P1): deterministic backstops for what the",
   "//7": "orchestrator's check-budget only *asks* for. Inactive below Claude Code",
@@ -11,28 +8,5 @@
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3",
     "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "8"
-  },
-  "permissions": {
-    "ask": [
-      "Edit(/skills/**)",
-      "Edit(/agents/**)",
-      "Edit(/AGENTS.md)",
-      "Edit(/docs/engineering-steering-doc.md)",
-      "Edit(/gates/**)",
-      "Edit(/.claude/gate.sh)"
-    ]
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "command": "bd prime --hook-json",
-            "type": "command"
-          }
-        ],
-        "matcher": ""
-      }
-    ]
   }
 }

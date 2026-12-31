@@ -7,7 +7,7 @@ source: claude-project:AI Architecture/agentic-frameworks-knowledge-base.md §4.
 source_version: 1.2.0
 derivation: compressed
 load: on-trigger
-triggers: [parallel agents, worktree, fan-out, orchestrate, fleet, work graph, beads]
+triggers: [parallel agents, worktree, fan-out, orchestrate, fleet, work graph, agent teams, sessions, native tasks]
 review_after: 2026-11-17
 ---
 
@@ -73,34 +73,65 @@ flowchart TD
 
 ---
 
-## 2. The work graph (Beads) — where the frontier lives
+## 2. The work graph — GitHub Issues + native Tasks
 
-**Beads (`bd`) is the tracker preset.** It exists so the ticket layer is deterministic
-**data** rather than model-parsed prose — steering rule "deterministic control flow"
-applied to tickets.
+The ticket layer is deterministic **data**, not model-parsed prose (steering rule
+"deterministic control flow" applied to tickets). Two stores split the job by lifetime:
+
+| Store | Lifetime | Holds |
+|---|---|---|
+| **GitHub Issues** | Durable, team-visible | Every ticket, its "blocked by" edges, sub-issue links to its parent, labels |
+| **Claude Code native Tasks** (`TaskCreate`/`TaskUpdate`) | One run or one agent team | The slices being worked right now, `blockedBy` edges, one owner per task |
 
 | Step | Command | Why it's the deterministic version |
 |---|---|---|
-| Read the frontier | `bd ready --json` | Membership in `bd ready` **IS** the ready-for-agent signal. No model decides what's ready |
-| Assign | `bd update <id> --claim` | **Atomic** — two workers cannot take the same ticket. No double-dispatch |
-| Publish work | `bd create` + `bd dep add` | Dependency edges hold tickets *out* of `ready` until their blocker closes |
-| Discover mid-slice | `bd create` + `discovered-from` link | New work is filed, not lost in a worker's context |
+| Read the frontier | `gh issue list --search "is:open label:ready-for-agent -is:blocked" --json number,title` | An open blocker keeps a ticket out of the result. No model decides what's ready |
+| Assign | One `TaskCreate` per slice, `owner` set; `gh issue edit <n> --add-assignee @me` | One orchestrator dispatches, and the task's owner field is the claim. No double-dispatch |
+| Publish work | `gh issue create`, then a native "blocked by" dependency per edge | Edges hold tickets out of the frontier until the blocker closes |
+| Discover mid-slice | `gh issue create` whose body links the issue it came from | New work is filed, not lost in a worker's context |
 
-**Why it matters here:** dependency edges are what let you fan out without a human
-sequencing every ticket. Closing a blocker releases its dependents into the frontier
-automatically — that's the dispatch loop, and it's data, not judgment.
+**Why it matters here:** dependency edges let you fan out without a human sequencing
+every ticket. Closing a blocker releases its dependents into the frontier, so the
+dispatch loop is data, not judgment.
 
-> ### 🚧 BOUNDARY — Beads is the work graph ONLY
+> ### 🚧 BOUNDARY — the tracker is the work graph ONLY
 > Learnings stay in `learnings.jsonl`. Run state stays in `.orchestrator/`.
-> **Never `bd remember`.** One memory store, not two — two stores holding overlapping
-> facts is how an agent ends up confidently citing something the other store retired.
+> Cross-session facts live in Claude Code auto-memory. One memory store, not two:
+> two stores holding overlapping facts is how an agent ends up confidently citing
+> something the other store retired.
 
-**Never run `bd setup claude` or its plugin.** Harness skills own the procedure — same
-rule as the graphify install. Installing a tool's own agent integration hands it
-authority over your context layer.
+**History:** Beads (`bd`) held this role from 2026-08-18 to 2026-12-31. It was retired
+because native Tasks and GitHub dependencies now cover its graph, while it cost a
+triple-loaded instruction block, a second memory store, a SessionStart hook on every
+spawn (the Dolt lock incident, ticket `yxr`), and an extra sync ref. Its 30 issues are
+archived in `docs/agents/beads-archive.jsonl`.
 
-`GitHub Issues` remains the option when the tracker has to be **team-visible**; Beads
-is preferred when the consumer is agents.
+---
+
+## 2A. Execution tiers — how Claude Code runs more than one agent
+
+Pick the lowest tier that works (KB §0.7). Not sure you need more than one agent at
+all? Start at `docs/choosing-a-setup.md`. Each tier up costs more context and more
+review.
+
+| Tier | Mechanism | Context | Talks to | Use when |
+|---|---|---|---|---|
+| **0. One agent** | The main thread | Yours | — | One coherent change. The default |
+| **1. Subagents** | `Agent` tool; definitions in `agents/`; `isolation: worktree` per worker | Fresh per agent; returns a summary only | Only the parent (`SendMessage` continues one) | Huge-input/small-output reads (`code-searcher`), parallel workers you merge in this turn |
+| **2. Agent team** | A lead plus teammates, each a full session, with a shared Task list | Each teammate has its own | Each other, directly, and the shared list (a blackboard) | Workers must coordinate mid-flight, e.g. a QA agent opening defects that workers pick up |
+| **3. Parallel sessions** | Separate top-level sessions, each in its own worktree (`claude --worktree`, the desktop app, or the cloud) | Fully separate | You; linked sessions report back | Independent tasks that each end in their own branch or PR and outlive this turn |
+
+Rules that hold at every tier:
+
+- **Worktrees isolate files, not the OS.** Credentials, network and env are shared.
+- **Subagent caps are deterministic:** `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=3`,
+  `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=8` in `.claude/settings.json`.
+- **Workers never spawn workers** unless the hierarchical rung is earned (see
+  `agents/orchestration/orchestrator.md`, "Orchestration model").
+- **Team or session, the merge is still yours.** No tier auto-merges.
+
+`DEFECTS.md` stays the long-run blackboard. A team's shared Task list is for *work
+items*, and the ledger is for *defects with an audit trail*. Don't merge the two.
 
 ---
 
@@ -119,7 +150,7 @@ people size fleets against the wrong one.
 > compute. Below that bar a single sequential agent is faster and safer.
 
 **Sizing question:** not *"how many agents can I run"* but *"how many items are in
-`bd ready` right now, and how many diffs can I actually review today?"* The smaller
+the frontier right now, and how many diffs can I actually review today?"* The smaller
 number is the ceiling. Capacity above it converts a generation constraint into a
 review backlog — you've spent money to make the bottleneck bigger. Idle workers still
 burn tokens re-reading context.
@@ -147,9 +178,8 @@ A worktree is a separate working directory backed by the one shared `.git`, so t
 agents can edit at the same time without touching the same file state.
 
 ```bash
-# claim from the frontier first — atomic, so no double-dispatch
-bd ready --json
-bd update <id> --claim
+# read the frontier, then record one native Task per slice (owner set) before dispatch
+gh issue list --search "is:open label:ready-for-agent -is:blocked" --json number,title
 
 # create one tree + branch per worker, off the same base
 git worktree add ../wt-auth   -b feat/submission-auth
@@ -163,8 +193,8 @@ git merge --no-ff feat/submission-auth
 git merge --no-ff feat/submission-audit
 <run the full gate here>          # the merge-validation pass — non-negotiable
 
-# close the ticket; its dependents drop into `bd ready` automatically
-bd close <id>
+# close the ticket; its dependents drop into the frontier automatically
+gh issue close <n> --comment "merged in <sha>; gate green"
 
 # clean up the trees
 git worktree remove ../wt-auth
@@ -182,20 +212,20 @@ happening under the hood).
 
 You don't need special tooling — you drive it in the main thread:
 
-1. **Read the frontier:** `bd ready --json`. If it's empty, there is nothing to fan out
+1. **Read the frontier:** `gh issue list --search "is:open label:ready-for-agent -is:blocked"`. If it's empty, there is nothing to fan out
    and the answer is more decomposition, not more agents.
 2. **Plan + contract, out loud:** *"We're adding auth and an audit log to the
    submission service. Here's the shared contract: `AuthResult`, `AuditEvent`, and the
    `record(event)` signature. Auth owns `adapters/auth/`; audit owns `adapters/audit/`.
    They don't share files."*
-3. **Claim, then fan out:** claim each ticket (`bd update <id> --claim`), then *"Spawn
+3. **Claim, then fan out:** record one native Task per ticket (`TaskCreate`, owner set), then *"Spawn
    two `implementer` agents in parallel, each in its own worktree — one for auth, one
    for audit — against that contract. Each builds **test-first** (`tdd`: failing test
    from its acceptance criteria, then minimal code) and runs the gate in its tree."*
 4. **Review as they return:** read each diff (not just the summary); run
    `security-reviewer` on anything external.
 5. **Merge + validate:** *"Merge both branches and re-run the full gate on the result."*
-   Then `deploy-reviewer` if it's shipping. Close the beads.
+   Then `deploy-reviewer` if it's shipping. Close the issues.
 
 ---
 
@@ -214,7 +244,7 @@ types first** (step 2) and hand them to every worker. #1 and #2 run fully in par
 #3 is lighter and can follow, or run in parallel against the agreed types and integrate
 at merge. Merge → run the full gate → the combination is validated once, together.
 
-**On Beads:** #3 gets a `bd dep add` edge on #1 and #2, so it never enters `bd ready`
+**On GitHub:** #3 gets "blocked by" edges on #1 and #2, so it stays out of the frontier
 until both close. The dependency graph enforces the ordering that would otherwise live
 in your head.
 
@@ -263,16 +293,17 @@ a throughput-maximizing system and collectively disqualifying here:
    and filesystem reach. There is no containment outside the agent.
 3. **Autonomous merge to main.** Directly incompatible with our human-gated merge.
 
-**Adopted — one component.** Beads, on its own merits (§2), after verifying the
-package identity against the upstream repo and smoke-testing that dep edges gate
-`ready`, that `--claim` is atomic, and that closing a blocker releases dependents.
+**Adopted — one component.** Beads, on its own merits, after verifying the package
+identity and smoke-testing its dependency gating. **Retired 2026-12-31** (see §2,
+History): Claude Code native Tasks and GitHub issue dependencies now cover it.
 
 **Parked, trigger = first real fleet run:** liveness heartbeats / witness,
 session-death-as-routine resume, per-agent commit attribution.
 
 > ⚠️ **Trigger risk:** "first real fleet run" is when you most *need* liveness
-> detection, not when you want to start building it. If `bd` does not reap stale
-> claims on its own, pull that one slice forward before the first fleet run.
+> detection, not when you want to start building it. Assume native Tasks do not
+> reap a dead worker's task until you've verified they do, and pull that one slice forward before the first
+> fleet run (see KB "Dead-man's switch").
 
 **The reusable move:** survey the system, name the posture you won't take, extract the
 component that stands alone, verify it, bound it, park the rest against a stated trigger.

@@ -1,7 +1,7 @@
 ---
 doc: architecture-patterns-FULL-KB
-version: 1.1.0
-updated: 2026-11-14
+version: 1.2.0
+updated: 2026-12-31
 status: active
 source: claude-project:AI Architecture/software-architecture-patterns-knowledge-base.md
 source_version: 1.0.0
@@ -257,6 +257,45 @@ Taking logic that *could* be deterministic and moving it into a prompt isn't mor
 - **§5A.10 (Agentic security overlay)** — the guardrails the right side of the line requires
 - **§9.5 (Agentic reference architecture)** — a worked system that crosses the line deliberately
 - **Agentic doc §4.0** — the same spectrum from the AI-engineering side, with framework specifics
+
+### 0.9.8 Runtime patterns for agents that run unattended
+
+Added 2026-12-31 from an agentic design-patterns reference guide (paraphrased).
+These three fill gaps; the rest of that guide (ReAct, supervisor, reflection,
+HITL, circuit breakers, …) is covered here, in §5A.10, or in the agentic doc.
+
+**Dead-man's switch (heartbeat monitoring).** An unattended agent (a scheduled
+task, a `/loop`, an overnight fleet) writes a timestamped success marker when it
+finishes a run. A separate *deterministic* check (cron, CI schedule, a scheduled
+script, never the agent itself) alerts or opens an issue when the expected marker is
+missing or stale. Why it matters: a scheduled agent fails silently. It crashes, hits
+a rate limit, or loops until a budget cap kills it, and nothing tells you. A worker
+that dies mid-slice leaves a claimed task nobody reaps. *Shape:* the marker is
+`{run_id, finished_at, exit_class}`, the check runs on its own schedule with a
+grace window, and a missed beat is an incident, not a retry. *Cost:* one scheduled
+script and one alert route. *Skip it* while every agent run is one a human
+watches.
+
+**Code Mode (code-then-execute).** Instead of N sequential JSON tool calls, the
+agent writes one script that chains the calls, loops, and transforms data in a
+sandbox, and returns only the final result. Why it matters: intermediate results
+never enter the context window. That cuts tokens and latency on wide,
+mechanical work, e.g. "fetch 200 records, filter, aggregate". *The trade:* the
+script runs with the tools' combined authority, so it needs the same sandbox as
+untrusted code (§5A.10, tool-call sandboxing) and the egress gate still applies to
+whatever it returns. *Pick it* when the steps are enumerable and the data is big
+(the §0.9.4 test says that's mostly a workflow anyway). *Avoid it* when each step
+needs judgment about the last one's output.
+
+**Lane-based execution queueing.** Async work is routed into serialized queues
+("lanes") keyed by resource ID: one lane per repo, ticket, user, or document.
+Within a lane, tasks run one at a time; across lanes, in parallel. Why it matters:
+two events for the same entity (two webhooks on one PR, two agents on one ticket)
+otherwise race and clobber each other. *Shape:* a partition key on the queue
+(Kafka partition key, SQS FIFO message group, a per-key mutex). In a coding fleet
+the lane is the **worktree + file-ownership boundary**: one worker per lane, so
+this harness already applies it by construction. *Cost:* a hot lane serializes,
+so throughput is capped per key. Pick the key so hot entities are rare.
 
 ---
 

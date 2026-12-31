@@ -27,9 +27,10 @@ design decision → `write-design-doc`. You're breaking it into buildable ticket
 
 ## Prerequisites
 
-- The project's tracker + label vocabulary configured (via `setup-harness` —
-  recorded in `docs/agents/harness-config.md`, Tracker section):
-  〈GitHub via `gh` · GitLab via `glab` · local files under `.scratch/`〉.
+- A tracker you can publish to: GitHub via `gh` by default, or whatever the
+  repo's `AGENTS.md` names (GitLab via `glab`, local files under `.scratch/`).
+  Create any of the five labels (`needs-triage` · `needs-info` ·
+  `ready-for-agent` · `ready-for-human` · `wontfix`) that don't exist yet.
 
 ## Procedure
 

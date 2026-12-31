@@ -133,7 +133,7 @@ date. UNVERIFIED facts appear here labeled, and support nothing.>
 spots apply; decorrelate if this verdict is load-bearing.">
 
 **Next step:** <PROCEED → carry kill criteria into the intent doc. RETHINK →
-the CALLER flags the tracked issue for a human decision (`bd human <id>`) and
+the CALLER flags the tracked issue for a human decision (label `ready-for-human`) and
 pauses until the human rules. Silence is not consent — but **an informed human
 override IS a valid ruling**: your job is to make the bet informed, not to veto
 it. An override travels with its record: the evidence overridden, the human's

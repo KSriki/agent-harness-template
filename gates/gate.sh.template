@@ -8,7 +8,7 @@ MODE="${1:-full}"
 
 # ── FAST — after every edit. Cheap only (seconds, not minutes). ───────────────
 〈uv run ruff check .〉                       # lint   (Go: golangci-lint run · JS: npm run lint)
-python3 .claude/secret_scan.py               # secrets in changed + untracked files (stdlib; copied by setup-harness)
+python3 .claude/secret_scan.py               # secrets in changed + untracked files (stdlib; copy from the harness gates/)
 
 [ "$MODE" = "fast" ] && exit 0
 

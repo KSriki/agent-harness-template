@@ -45,7 +45,7 @@ you build a bad idea well. So, before Round 1:
    the user can name one, say so out loud — that is a finding about the premise,
    not a formality to skip.
 4. **On RETHINK — warn, then let the human bet.** Flag the tracked issue for a
-   human decision (`bd human <id>`), present the evidence as *"here's what the
+   human decision (label it `ready-for-human`), present the evidence as *"here's what the
    outside view says — are you sure you want to continue?"*, and **pause until
    the user explicitly rules**. Silence is not consent — but **an informed
    override is a fully legitimate outcome**: contrarian bets are how new things

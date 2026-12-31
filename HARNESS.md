@@ -25,10 +25,11 @@ python3 init.py --link-global --install-hooks --global-claude
 # restart Claude Code → every project on this machine now has the suite
 ```
 
-**Once per project** — in the project, in Claude Code, say **"set up the agent
-harness here"** (`setup-harness`). It scaffolds `AGENTS.md` (guardrails +
-your commands), the quality gate, and the CI file. Fill the Commands table
-honestly; add Gotchas as you learn them.
+**Once per project (optional)** — the harness lives in your global `~/.claude`, so
+a project needs nothing to use it. To enforce "done" there, copy
+`gates/gate.sh.template` to the project's `.claude/gate.sh` and fill in its
+commands. `bash install.sh <project>` still scaffolds a per-project `AGENTS.md` if
+you want one.
 
 **Daily — just say what you want; the skill routing does the rest** (this table
 is the human view of [`docs/agents/work-types.md`](./docs/agents/work-types.md),
@@ -37,7 +38,7 @@ the universal classification — if they drift, that file wins):
 | You say | What fires |
 |---|---|
 | "grill me about 〈idea〉" | `grill-me` — Round 0 premise gate (outside view + kill criteria, human can override), then frontier rounds of questions until understanding is confirmed |
-| "write the PRD" → "break it into tickets" | `write-a-prd` → `prd-to-issues` (Beads: `bd ready` = the frontier) |
+| "write the PRD" → "break it into tickets" | `write-a-prd` → `prd-to-issues` (frontier: `gh issue list --search "is:open label:ready-for-agent -is:blocked"`) |
 | "build 〈one ticket〉" | one worker, test-first (`tdd`) — most asks need exactly one agent |
 | "use the orchestrator: build 〈these tickets〉" | classify type → route → managed fleet (worktrees, ledger, gates) |
 | "goldfish-review 〈spec / design doc〉" | `goldfish-review` — readers that see ONLY the doc (never the transcript): comprehension → critique → readiness; you triage the findings ledger until two clean rounds |
@@ -114,7 +115,6 @@ a cited § when a decision is expensive to reverse.)
 | `writing-for-agents` | The craft of agent-facing docs: pointers, hierarchy, completion criteria, pruning |
 | `wait-what` | User-invoked: "re-pitch that in plain English" when an answer doesn't land |
 | `evolve-harness` | Grow the harness itself — new skill/rule from a repeated correction, **human-gated** |
-| `setup-harness` | Per-project first pass: context (AGENTS.md + CLAUDE.md + docs), gate + CI, tracker, config doc — no installer script |
 | `goldfish-review` | Fresh-context review of a written spec/design doc before tickets (Elephant-Goldfish): comprehension → critique → readiness → resolve |
 | `drift-report` | Are the design docs still true? Divergences between `docs/design/` and the code, as tickets |
 | `home-repo` | Many repos: one home repo with shared skills + pointers to the rest; setup interview + operating rules |

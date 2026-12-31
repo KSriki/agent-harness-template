@@ -1,5 +1,47 @@
 # Context Changelog
 
+## 2026-12-31
+
+- **Beads retired; GitHub Issues + Claude Code native Tasks + auto-memory replace it**
+  (MAJOR for the always-on tier; human-approved in-thread). Trigger: the human judged
+  Beads obsolete given Claude Code's native multi-agent features. Costs that decided it:
+  the Beads instruction block loaded three times per turn, `bd remember` fought
+  auto-memory as a second store, its rule banned the native `TaskCreate`, and the
+  `bd prime` SessionStart hook ran on every spawn (incident `yxr`).
+  - REMOVED: `.beads/`, `.agents/skills/beads/`, `.codex/hooks.json`, `docs/beads.md`,
+    the Beads blocks in `AGENTS.md` / `CLAUDE.md`, the SessionStart hook in
+    `.claude/settings.json`.
+  - NEW `AGENTS.md` section "Work tracking, memory, and session close": one store per
+    job (issues / native Tasks / auto-memory), the conservative git policy kept.
+  - Tracker default → GitHub in `setup-harness`, `harness-config-template.md`,
+    `prd-to-issues`, `wayfinder`, `drift-report`, `orchestrator`; `bd human` →
+    `ready-for-human` label (`grill-me`, `premise-reviewer`).
+  - `orchestrate-agents` + `docs/multi-agent-orchestration.md` §2/§2A: execution tiers
+    (subagents → agent team → parallel sessions), native Tasks as the in-run graph.
+  - Migration: 30 issues → `docs/agents/beads-archive.jsonl` (emails redacted; 14
+    open, not yet recreated on GitHub); 5 `bd remember` memories → auto-memory.
+- **Choosing-a-setup guide** (MINOR): NEW `docs/choosing-a-setup.md` (on-demand),
+  problem shape → smallest setup; one always-on pointer paragraph in `AGENTS.md`,
+  paid for by the ~80 Beads lines removed above. Beads database moved to the Trash.
+- **`setup-harness` removed** (human decision): the harness stays global and keeps
+  no per-project config. REMOVED `skills/setup-harness/`, `docs/harness-config-template.md`,
+  `docs/agents/harness-prd-setup-harness.md`; the setup-harness epic and its tickets are
+  dropped. A project now needs nothing to use the harness; to gate it, copy
+  `gates/gate.sh.template` → `.claude/gate.sh`. `install.sh` / `init.py` remain as the
+  optional per-project scaffold. References updated in AGENTS.md, HARNESS.md, SETUP.md,
+  README.md, ARCHITECTURE.md, gates/, write-a-prd, harness-help, evolve-harness,
+  home-repo, orchestrator.
+- **Steering doc 1.1.0 — loop-tightening rules** (human-requested in-thread; applied
+  through the steering-doc `ask` prompt). §10 gains four rules: suggest design choices,
+  never decide them (2–3 options + recommendation, build only what's approved);
+  narrate as you go; never make things up; stop and ask at decision points. The
+  "pick a sane default" bullet now names design choices as its exception. §11 gains
+  check 7 ("Loop kept tight?"). Always-on budget: paid for by the Beads lines removed
+  above. The repo copy now leads the Claude-project copy; re-upload for parity.
+- **Architecture KB 1.2.0** (MINOR, additive): §0.9.8 dead-man's switch, Code Mode,
+  lane-based queueing, from an agentic design-patterns reference guide; compressed
+  rules in `architecture-patterns.md`.
+
 ## 2026-12-19
 
 - **Agent-loop lessons doc** (MINOR, additive; no governing file touched). Trigger:

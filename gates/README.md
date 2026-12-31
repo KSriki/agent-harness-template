@@ -64,7 +64,7 @@ an adversary — Layer 3 is still the wall.
 file. High-confidence patterns only (private keys, AWS/GitHub/Anthropic/OpenAI/
 Slack/Google/Stripe tokens, credentials in URLs) — a noisy scanner gets
 allowlisted into uselessness. A real test fixture opts out per line with
-`gate:allow-secret`. `setup-harness` vendors it to `.claude/secret_scan.py` so CI
+`gate:allow-secret`. Copy it to the project's `.claude/secret_scan.py` so CI
 (which has no harness clone) runs the same file. gitleaks is stronger; adopting it
 is a dependency decision (guardrail 3).
 

@@ -22,7 +22,7 @@ review_after: 2026-11-18
 ```mermaid
 flowchart TB
     subgraph startup ["Startup (1–4)"]
-        S1["1 Get the target"] --> S2["2 Classify — work-types.md"] --> S3["3 Assess scale<br/>(assess-complexity)"] --> S4["4 Init / resume state<br/>(bd ready = frontier)"]
+        S1["1 Get the target"] --> S2["2 Classify — work-types.md"] --> S3["3 Assess scale<br/>(assess-complexity)"] --> S4["4 Init / resume state<br/>(issue frontier + native Tasks)"]
     end
     subgraph loop ["Build loop (5–10)"]
         S5["5 Plan by ownership"] --> S6["6 Contract FIRST"] --> S7["7 Dispatch workers<br/>(worktrees, model ladder)"] --> S8["8 Arbitrate ledger"] --> S9["9 Review diffs<br/>(decorrelated)"] --> S10["10 Merge-validate<br/>(full gate, combined)"]

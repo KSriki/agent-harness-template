@@ -5,7 +5,7 @@ description: >
   across subagents, each isolated in its own git worktree, then verify-and-merge.
   Triggers on "orchestrate agents", "parallel agents", "run these in parallel",
   "split this across agents", "agent fleet", "multi-agent", "worktree", "spin up
-  workers for X and Y". Covers when to parallelize, how to split by ownership, the
+  workers for X and Y", "agent team", "parallel sessions". Covers when to parallelize, how to split by ownership, the
   worktree isolation mechanism, and the mandatory merged-validation pass.
   Do NOT use to delegate ONE search/research task (just spawn a `code-searcher` /
   `debug-research` subagent), for a single-threaded change (just do it), or to
@@ -111,6 +111,25 @@ the top of the stack.
   worker cannot install on its own authority (guardrail #3).
 - Workers stay **inside their ownership boundary**. A worker editing outside its files
   is a finding, not a convenience.
+
+## Pick the execution tier (lowest that works)
+
+| Tier | Claude Code mechanism | Pick it when |
+|---|---|---|
+| **1. Subagents** (default) | `Agent` tool; `implementer` & co. carry `isolation: worktree` | Workers only report back to you, and you merge in this session |
+| **2. Agent team** | A lead plus teammates (full sessions) sharing one native Task list, messaging each other | Workers must coordinate mid-flight: QA opens defects, workers pick them up, without routing every message through you |
+| **3. Parallel sessions** | Top-level sessions, each in its own worktree (`claude --worktree`, the desktop app, the cloud) | Each slice ends in its own branch or PR and outlives this turn |
+
+Climb only on a named failure of the tier below: your context filling with relayed
+worker chatter → team; slices too independent and long-lived for one session →
+sessions. Every tier keeps the same rules: shared contract first, file ownership,
+no auto-merge, merge-validation.
+
+**The in-run work graph is native Tasks.** Create one `TaskCreate` per slice with
+`blockedBy` edges and one owner, before dispatch. That's the claim, and it stops
+double-dispatch. The durable tickets stay in the tracker (`prd-to-issues`). Close
+both when a slice merges. Detail and commands: `docs/multi-agent-orchestration.md`
+§2–§2A.
 
 ## Two ways to drive this
 

@@ -88,12 +88,12 @@ doc to match the code (the code was right), or fix the code to match the doc
 (the doc was right). Present the report, wait for the rulings, then:
 
 ```bash
-bd create --title="drift: <doc> — <one-line divergence>" \
-  --description="<class> · <file:line> · decision: <update-doc|fix-code> · see <report path>" \
-  --type=task --priority=3
+gh issue create --title "drift: <doc> — <one-line divergence>" \
+  --body "<class> · <file:line> · decision: <update-doc|fix-code> · see <report path>" \
+  --label ready-for-agent
 ```
 
-One bead per ruling. This skill **never edits the doc or the code itself** —
+One issue per ruling. This skill **never edits the doc or the code itself** —
 it reports; the ticket does the work through the normal loop (`tdd` for code,
 a doc PR for docs).
 
@@ -111,4 +111,4 @@ a doc PR for docs).
 - [ ] Every doc in scope has a section: divergences by class with `file:line`, or `No drift detected.`
 - [ ] Comparisons made against **current source read this run**, not recall
 - [ ] Report written to `<DOCS>/drift-<date>.md`; nothing else edited
-- [ ] The human ruled update-doc vs fix-code per item; one bead per ruling
+- [ ] The human ruled update-doc vs fix-code per item; one issue per ruling

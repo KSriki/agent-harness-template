@@ -87,8 +87,8 @@ every change to a governing file is a human-approved diff (`evolve-harness`).
 Ask *"where do I add a rule / change the gate / customize X?"* — the
 `harness-help` skill routes to the exact file and section. Durable changes to
 skills or rules go through `evolve-harness` (drafted by the agent, approved by
-you). Repo-specific decisions live in each project's `docs/agents/harness-config.md`
-(a living doc — see `docs/harness-config-template.md`).
+you). Repo-specific facts (commands, gotchas) go in that project's own `AGENTS.md` or
+`.claude/gate.sh`, if it has them. The harness keeps no per-project config doc.
 
 ## Doc map
 

@@ -86,12 +86,14 @@ not a shortcut.
    Continuing → read `PRODUCT.md` + `REGISTRY.md` (repo strategy, stacks,
    deploy targets), `.orchestrator/state.json`, the tickets, `DEFECTS.md`,
    prior branches — never re-plan finished work. Read `learnings` at startup.
-   Beads-tracked repos (`docs/agents/harness-config.md` Tracker section;
-   legacy fallback: `docs/agents/issue-tracker.md`): the frontier is
-   `bd ready --json`, assignment is `bd update <id> --claim` (atomic — no
-   double-dispatch); mid-slice discoveries are filed with `discovered-from`,
-   never improvised into the build. **Beads is the WORK GRAPH only** —
-   learnings stay in `learnings.jsonl`, run state in `.orchestrator/`.
+   Tracker: GitHub Issues unless the repo's `AGENTS.md` names another. On GitHub,
+   the frontier is `gh issue list --search "is:open label:ready-for-agent
+   -is:blocked" --json number,title`. Mirror the run's slices into native
+   **Tasks** (`TaskCreate` with `blockedBy`, one owner per task) — that is the
+   in-run graph and what stops double-dispatch. Mid-slice discoveries become
+   new issues that link the issue they came from, never improvised into the
+   build. **The tracker is the WORK GRAPH only**: learnings stay in
+   `learnings.jsonl`, run state in `.orchestrator/`.
 
 5. **Plan.** Read tickets/spec (acceptance criteria are ground truth) — and the
    work's `intent/<slug>.intent.md` where one exists: its **kill criteria** and
@@ -104,7 +106,7 @@ not a shortcut.
 
    **Armed kill criteria stay armed mid-build.** If a worker's report, a
    review, or research surfaces evidence that trips one, that is an
-   **ESCALATION** (flag it — `bd human <id>` on beads repos) — you never build
+   **ESCALATION** (flag it — label the issue `ready-for-human`) — you never build
    past a tripped kill criterion on your own authority, and you never dismiss
    the evidence to keep the fleet moving. The human bet; the human re-decides.
 
@@ -156,7 +158,8 @@ latent in the platform — granting a team-lead agent the Agent tool enables it,
 depth-capped at 3 — switch it on only when one supervisor's review bandwidth is
 the *proven* bottleneck across independent slices. **Event-driven** is parked
 with the Gastown record (orchestration doc §9): daemons and queues aren't earned
-at this scale, and `bd ready` already provides the pull-queue half for free.
+at this scale, and the tracker's unblocked-frontier query already provides the
+pull-queue half for free.
 If that rung is ever earned, the daemon is written in **Go** (steering §7 —
 concurrency is its home turf); recorded 2026-08-19, trigger unchanged: supervisor
 bandwidth proven to be the bottleneck. Until then the engine stays a per-event

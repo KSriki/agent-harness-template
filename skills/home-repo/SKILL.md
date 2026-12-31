@@ -10,7 +10,7 @@ description: >
   pointer convention in AGENTS.md (clone-if-missing, worktrees), what moves in
   vs stays per repo, progressive disclosure past ~20 repos, and the human-gated
   setup interview.
-  Do NOT use for the per-project harness pass inside one repo (`setup-harness`),
+  Do NOT use for a single repo (the global harness already covers it),
   for the per-machine global link (`SETUP.md` §0, `python3 init.py --link-global`),
   for monorepo-vs-polyrepo as an architecture decision (`architecture-patterns`),
   or for running parallel agents inside one repo (`orchestrate-agents`).
@@ -37,7 +37,7 @@ axis:
 | The user's `~/.claude` | invisible, falls behind, and it's the *personal* layer — how **I** work, not how the **team** works |
 | **A home repo** | — one clone, versioned, reviewed by PR, and the agent **runs from it** |
 
-**Not this skill if:** one repo → `setup-harness`. You want the machine-wide
+**Not this skill if:** one repo → the global harness covers it; nothing to set up. You want the machine-wide
 toolkit → `SETUP.md` §0. You're deciding whether to collapse everything into a
 monorepo → `architecture-patterns` (and do that if you can — a home repo is the
 answer when you can't, usually for public/private or political reasons).
