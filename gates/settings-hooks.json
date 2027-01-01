@@ -1,7 +1,7 @@
 {
-  "//": "Merged into ~/.claude/settings.json by `python3 init.py --install-hooks`.",
+  "//": "Merged into ~/.claude/settings.json by `harness install`.",
   "//2": "No paths are baked in: the command resolves the harness at runtime via the",
-  "//3": "~/.claude/skills symlink (created by `init.py --link-global`). New machine =",
+  "//3": "~/.claude/skills symlink (created by `harness install`). New machine =",
   "//4": "clone anywhere + link once; hooks follow. No link / no dispatch → silent no-op.",
   "//5": "PreToolUse guard (pre_tool_guard.py) acts in EVERY project, gate.sh or not:",
   "//6": "deny = destructive/gate-bypass; ask = dependency installs + existing gate config.",

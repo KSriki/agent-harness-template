@@ -11,6 +11,8 @@ What each one catches — every check exists because its failure shipped once:
 - harness doc paths → a skill/agent citing a harness doc as bare `docs/x.md`: skills run
                      in OTHER projects, so that path resolves there (or nowhere) — the
                      game repo kept stale KB copies just so these would resolve
+- steering core    → the `<!-- core -->` blocks runtimes without @-imports (Pi) copy in:
+                     unbalanced markers or a dropped section silently shrinks their rules
 """
 
 from __future__ import annotations
@@ -31,6 +33,10 @@ BACKTICK_PATH = re.compile(r"`((?:skills|agents)/[^`\s]+)`")
 HARNESS_PREFIX = "~/.claude/harness/"
 HARNESS_PATH = re.compile(r"`~/\.claude/harness/([^`\s]+)`")
 BARE_DOC = re.compile(r"(?<![\w/~.$-])((?:\.\./)*docs/[\w./-]+\.(?:md|jsonl))")
+STEERING_DOC = "docs/engineering-steering-doc.md"
+CORE_OPEN, CORE_CLOSE = "<!-- core -->", "<!-- /core -->"
+# Sections every task needs; a runtime that gets only the core must still get these.
+CORE_REQUIRED = ("Priority order", "## 1.", "## 2.", "## 3.", "## 10.", "## 11.")
 HISTORICAL = {"CHANGELOG.md"}  # records what WAS true; old paths are expected
 PLACEHOLDER = re.compile(r"[<>〈〉*{}$]|\.\.\.|…")
 
@@ -258,6 +264,33 @@ def check_harness_doc_paths(root: Path) -> list[str]:
     return findings
 
 
+def steering_core(text: str) -> str | None:
+    """The text inside the core markers, or None if they're unbalanced or nested."""
+    blocks, depth, start = [], 0, 0
+    for m in re.finditer(re.escape(CORE_OPEN) + "|" + re.escape(CORE_CLOSE), text):
+        opening = m.group() == CORE_OPEN
+        if opening == bool(depth):
+            return None
+        depth = int(opening)
+        if opening:
+            start = m.end()
+        else:
+            blocks.append(text[start : m.start()].strip("\n"))
+    return None if depth else "\n\n".join(blocks)
+
+
+def check_steering_core(root: Path) -> list[str]:
+    path = root / STEERING_DOC
+    if not path.exists():
+        return []
+    core = steering_core(path.read_text())
+    if core is None:
+        return [f"{STEERING_DOC}: core markers unbalanced or nested"]
+    return [
+        f"{STEERING_DOC}: core is missing '{s}'" for s in CORE_REQUIRED if s not in core
+    ]
+
+
 def run_all(root: Path) -> list[str]:
     # Load by path, not import: the registry under test is THIS root's, never a cached module.
     models = runpy.run_path(str(root / "orchestrator_engine" / "models.py"))
@@ -269,6 +302,7 @@ def run_all(root: Path) -> list[str]:
         + check_skills_index(root)
         + check_links(root)
         + check_harness_doc_paths(root)
+        + check_steering_core(root)
     )
 
 

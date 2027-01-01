@@ -6,10 +6,9 @@ that sits alongside your code. Fork it, fill in the slots, delete what you don't
 Portable by design: **`AGENTS.md` is the source of truth**; `CLAUDE.md` is a one-line
 pointer. Works with Claude Code, Cursor, Copilot, or anything that reads repo context.
 
-**→ Use everywhere (global toolkit):** `python3 init.py --link-global` — symlinks `skills/` + `agents/` into `~/.claude/` so they load in every project. Run once per machine; `git pull` to update all of them.
-**→ Enforce the gates:** `python3 init.py --install-hooks` — machine-wide hooks run each project's `.claude/gate.sh` (lint · typecheck · **tests · coverage**) on edits and at turn end; CI runs the same script. See [`gates/README.md`](./gates/README.md).
-**→ Install into one project:** `bash install.sh /path/to/project` — copies the suite in and wires Claude Code native discovery (`.claude/` symlinks + `CLAUDE.md` @import). Won't clobber a filled-in `AGENTS.md`.
-**→ Fill a project's context:** `python3 init.py` — interactive wizard, detects your stack, fills `AGENTS.md`.
+**→ Install on a machine:** `harness install` — links `skills/` + `agents/` into `~/.claude/`, merges the gate hooks, and loads the guardrails + steering doc in every session. `--env=pi` installs into Pi instead; `--local` points Pi at a local model. `harness update` pulls and re-installs with the same flags.
+**→ Enforce the gates:** the hooks run each project's `.claude/gate.sh` (lint · typecheck · **tests · coverage**) on edits and at turn end; CI runs the same script. See [`gates/README.md`](./gates/README.md).
+**→ Cloud sessions:** paste `harness cloud-setup`'s output into the cloud environment's setup script once.
 **→ Then read [`SETUP.md`](./SETUP.md).**
 **→ Why it's built this way: [`ARCHITECTURE.md`](./ARCHITECTURE.md).**
 
@@ -21,15 +20,15 @@ pointer. Works with Claude Code, Cursor, Copilot, or anything that reads repo co
 
 ```bash
 git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
-cd ~/agent-harness && make install    # `make dry-run` first to preview; `make update` later
+~/agent-harness/harness install       # --dry-run first to preview; `harness update` later
 # restart Claude Code → every project on this machine now has the suite
 ```
 
 **Once per project (optional)** — the harness lives in your global `~/.claude`, so
 a project needs nothing to use it. To enforce "done" there, copy
 `gates/gate.sh.template` to the project's `.claude/gate.sh` and fill in its
-commands. `bash install.sh <project>` still scaffolds a per-project `AGENTS.md` if
-you want one.
+commands. A short `AGENTS.md` with the project's commands and gotchas is optional
+(Claude Code's `/init` drafts one).
 
 **Daily — just say what you want; the skill routing does the rest** (this table
 is the human view of [`docs/agents/work-types.md`](./docs/agents/work-types.md),

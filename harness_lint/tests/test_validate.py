@@ -175,6 +175,45 @@ def test_harness_prefixed_pointer_must_exist(harness):
     ]
 
 
+STEERING = """---
+doc: x
+---
+<!-- core -->
+> **Priority order when guidance conflicts:** in-thread first.
+<!-- /core -->
+## 0. Skip me
+<!-- core -->
+## 1. About me
+## 2. Bias
+## 3. Testing
+<!-- /core -->
+## 7. Stack
+<!-- core -->
+## 10. How you operate
+## 11. Self-check
+<!-- /core -->
+"""
+
+
+def test_steering_core_markers(harness):
+    (harness / "docs").mkdir()
+    doc = harness / "docs/engineering-steering-doc.md"
+    doc.write_text(STEERING)
+    assert v.check_steering_core(harness) == []
+    doc.write_text(STEERING.replace("<!-- /core -->\n## 7.", "## 7."))
+    assert v.check_steering_core(harness) == [
+        "docs/engineering-steering-doc.md: core markers unbalanced or nested"
+    ]
+    doc.write_text(STEERING.replace("## 10. How you operate\n", ""))
+    assert v.check_steering_core(harness) == [
+        "docs/engineering-steering-doc.md: core is missing '## 10.'"
+    ]
+
+
+def test_steering_core_absent_is_fine(harness):
+    assert v.check_steering_core(harness) == []  # a harness without the doc
+
+
 def test_main_exit_codes(harness, capsys):
     (harness / "orchestrator_engine").mkdir()
     (harness / "orchestrator_engine/__init__.py").write_text("")

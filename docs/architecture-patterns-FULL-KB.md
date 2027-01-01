@@ -287,6 +287,19 @@ whatever it returns. *Pick it* when the steps are enumerable and the data is big
 (the §0.9.4 test says that's mostly a workflow anyway). *Avoid it* when each step
 needs judgment about the last one's output.
 
+**Deferred: cap failing-test output (revisit when a suite gets large).** Tool
+output stays in context for the rest of a session and is re-read on every later
+turn, so a failing run that dumps a long log is paid for again and again. The fix
+is a digest: the failing test names, each assertion, and the last few traceback
+lines, capped at a fixed size, with the full log written to a file. *Not adopted
+yet* (2027-01-01): this harness's gate prints about 33 lines (~440 tokens) on a
+pass and stays small on failure, so a cap saves nothing today. *Adopt it* when a
+project's failing-run output regularly exceeds a few thousand tokens. Evidence: a
+capped test-log digest was one of the measured savings in a production coding
+agent (arXiv 2612.11850, Dec 2026; figures only partly verified). A digest hides
+nothing about test *quality*: a test that passes when it should fail is a
+`test-writer` audit or `tdd` red-first problem, not a logging one.
+
 **Lane-based execution queueing.** Async work is routed into serialized queues
 ("lanes") keyed by resource ID: one lane per repo, ticket, user, or document.
 Within a lane, tasks run one at a time; across lanes, in parallel. Why it matters:

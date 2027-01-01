@@ -11,7 +11,7 @@ description: >
   vs stays per repo, progressive disclosure past ~20 repos, and the human-gated
   setup interview.
   Do NOT use for a single repo (the global harness already covers it),
-  for the per-machine global link (`SETUP.md` §0, `python3 init.py --link-global`),
+  for the per-machine install (`SETUP.md` §0, `harness install`),
   for monorepo-vs-polyrepo as an architecture decision (`architecture-patterns`),
   or for running parallel agents inside one repo (`orchestrate-agents`).
 ---
@@ -46,10 +46,10 @@ answer when you can't, usually for public/private or political reasons).
 
 Two layers, deliberately:
 
-- **Per machine** (`python3 init.py --link-global`): the *personal* toolkit —
+- **Per machine** (`harness install`): the *personal* toolkit —
   this harness's skills + agents reach every project through `~/.claude`.
-- **Per team** (the home repo): the *shared* layer. Run `bash install.sh <home>`
-  from a harness clone once — the agent layer is **committed** into the home
+- **Per team** (the home repo): the *shared* layer. Copy the harness's `skills/`
+  and `agents/` into the home's `.claude/` once — the agent layer is **committed** into the home
   repo, so a teammate gets it with `git clone`, and updates arrive with
   `git pull`. Org-private skills (the ones you'd never publish) live **only**
   in the home repo's `.claude/skills/`. `.claude/settings.json` there is the
@@ -119,7 +119,7 @@ Across the in-scope repos: `.claude/skills/`, `skills/`, `.claude/agents/`,
 `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, steering/standards docs.
 Classify each item: **shared** (same content ≥2 repos) · **duplicate** (shared,
 but drifted copies — show the diff) · **repo-specific** (stays) ·
-**installed-from-harness** (comes via `install.sh`; don't hand-copy).
+**from-harness** (comes from the harness copy in step 4; don't copy it item by item).
 Round 2: ❓ per shared/duplicate item, move or keep (➡️ move shared; for
 duplicates, move the newest and list what the older copies lose).
 **Done when** every item has a class and a ruling.
@@ -134,7 +134,7 @@ the table until the human says go. **Nothing is written before this.**
 
 ```bash
 gh repo create <org>/home --private --clone && cd home
-bash <harness-clone>/install.sh .          # the shared harness layer, committed
+mkdir -p .claude && cp -R <harness-clone>/skills <harness-clone>/agents .claude/   # the shared layer, committed
 # move shared items in; write AGENTS.md pointers; commit .claude/settings.json
 # in each child: a branch that deletes its now-duplicate copies → one PR each
 ```
@@ -160,7 +160,7 @@ path or remote.
 
 - [ ] Every repo inventoried and ruled in/out; every shared item classified and ruled
 - [ ] Plan table + `AGENTS.md` preview **approved by the human before any write**
-- [ ] Harness layer in the home via `install.sh` (committed), private skills only there
+- [ ] Harness layer copied into the home's `.claude/` (committed), private skills only there
 - [ ] Pointers follow the convention; parallel use documented as worktrees
 - [ ] Child repos deduplicated by **PR**, not by direct push
 - [ ] Verified from a **fresh session**: skills listed, one child reached and its tests run

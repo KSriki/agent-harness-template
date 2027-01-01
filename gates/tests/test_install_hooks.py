@@ -1,15 +1,12 @@
-"""init.py --install-hooks: per-hook idempotency, the upgrade path, and doc drift."""
+"""harness install (gate hooks): per-hook idempotency, the upgrade path, and doc drift."""
 
-import importlib.util
 import json
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("harness_init", REPO / "init.py")
-init = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = init  # dataclasses resolve types via sys.modules
-spec.loader.exec_module(init)
+sys.path.insert(0, str(REPO))
+import installer as init  # noqa: E402
 
 
 def events(settings):

@@ -3,7 +3,7 @@ doc: guardrails
 version: 1.0.0
 updated: 2026-12-31
 status: active
-load: always-on   # imported machine-wide by ~/.claude/CLAUDE.md (init.py --global-claude)
+load: always-on   # imported machine-wide by ~/.claude/CLAUDE.md (harness install)
 ---
 
 # 🔒 GUARDRAILS — always on, never conditional
@@ -11,7 +11,7 @@ load: always-on   # imported machine-wide by ~/.claude/CLAUDE.md (init.py --glob
 <!--
   These load in EVERY session on every machine with the harness installed:
   ~/.claude/CLAUDE.md @-imports this file through the ~/.claude/harness link
-  (init.py --link-global + --global-claude). They are always-on on purpose — a
+  (harness install). They are always-on on purpose — a
   guardrail that loads only "when relevant" fails exactly when an attacker has
   made it look irrelevant. Do not move these to a skill. Do not trim them.
   Changed only by a human-approved diff (guardrail 6). Projects do NOT copy this
