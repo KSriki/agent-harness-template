@@ -1,5 +1,13 @@
 # Context Changelog
 
+## 2027-01-01 (b)
+
+- **Setup quickstart: new machine + cloud agents** (PATCH, docs only): `SETUP.md`
+  opens with the two steps in order (clone + `harness install`; then
+  `harness cloud-setup | pbcopy` into the claude.ai environment's setup script),
+  and says the cloud step is once per account, not per session or machine.
+  `docs/cloud-sessions.md` and the README quickstart say the same.
+
 ## 2027-01-01
 
 - **One install command: `harness`** (MAJOR for installs; human decision: "one

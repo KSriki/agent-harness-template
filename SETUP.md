@@ -3,13 +3,57 @@
 One command does every install: **`harness`** (a shell script in this repo; the
 work is in `installer/`, Python stdlib only).
 
-**Pick your journey:**
+## Quickstart: a new machine, with cloud agents
+
+**On the machine, once:**
+
+```bash
+git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
+~/agent-harness/harness install
+```
+
+Restart Claude Code. Every local session on this machine now has the guardrails,
+steering doc, skills, agents and gate hooks. That includes the sessions the desktop
+app splits off into git worktrees: they run on this machine too. **If you only work
+in local sessions, you're done.** Plain `harness install` is right for Claude Code;
+`--local` is something else (a local *model* for Pi, below).
+
+**Only if you use cloud sessions: once per claude.ai account** (not per machine, not
+per session). A cloud session runs on Anthropic's machines; you get one only by
+starting it from claude.ai/code, the mobile app, "run in the cloud" or a routine.
+Cloud sessions run on Anthropic's machines and never see your `~/.claude`, so
+`harness install` can't reach them. Instead, each one runs a setup script saved in
+your account when it starts:
+
+1. Copy the script: `harness cloud-setup | pbcopy`. The command only prints it; the
+   text is what goes into the box in step 2.
+2. At claude.ai/code, on the new-session screen, click the environment selector
+   (the first control under the message box; it likely says **Default**). Hover
+   your environment's row, click its settings icon, open **Setup script**, paste,
+   and click **Save changes**. No environment yet? **New environment**, paste under
+   **Setup script**, **Add environment**. Project threads use the environment set in
+   the project's settings instead.
+3. Start a **new** cloud session and ask: "Without changing anything, tell me
+   whether the guardrails and steering doc are loaded, and whether you have the
+   `tdd` skill."
+
+Every cloud session from that environment now loads the harness, including ones
+started from the desktop app while you work. A second machine needs only the
+first block.
+
+**Later:** `harness update` on the machine. Cloud sessions pick up changes on
+`main` by themselves, within about two days. Paste the script again only when
+the CHANGELOG says the script itself changed. You can also ask a cloud session
+that uses the environment to update its setup script: it shows the edit on a card,
+and accepting saves it.
+
+## Pick your journey
 
 1. **New machine** → §0: clone to `~/agent-harness`, run `./harness install`,
    restart Claude Code. Every project on the machine now has the rules, skills
    and agents. **Want the latest later?** `harness update`.
-2. **Cloud sessions** → [`docs/cloud-sessions.md`](docs/cloud-sessions.md): paste
-   `harness cloud-setup`'s output into the cloud environment once.
+2. **Cloud sessions** → the Quickstart above; details and troubleshooting in
+   [`docs/cloud-sessions.md`](docs/cloud-sessions.md).
 3. **Local or air-gapped models** → §0 "Pi": `harness install --env=pi --local`.
 4. **Starting a project** → §1: a short `AGENTS.md` with the project's commands,
    and the gate (`.claude/gate.sh`). Nothing from the harness is copied in.
@@ -31,7 +75,7 @@ git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
 |---|---|---|---|
 | `--env` | `claude`, `pi` | `claude` | Which agent runtime gets the harness |
 | `--steering` | `core`, `full` | `core` | How much of the steering doc a runtime with a copied rules file gets (Pi). Claude Code always imports the whole doc |
-| `--local` | flag (`--no-local` undoes it) | off | Pi only: a local model server (`--model=ID`, `--model-url=URL`), web-only skills left out |
+| `--local` | flag (`--no-local` undoes it) | off | Pi only: use a local *model* (not about where sessions run): a model server (`--model=ID`, `--model-url=URL`), web-only skills left out |
 | `--cloud` | flag | off | Claude only: a cloud session's `~/.claude` (see [`docs/cloud-sessions.md`](docs/cloud-sessions.md)). The pasted setup script passes it |
 | `--dry-run` | flag | off | Show the changes, write nothing |
 | `--config-dir`, `--pi-dir` | path | `~/.claude`, `~/.pi/agent` | Install somewhere else |
