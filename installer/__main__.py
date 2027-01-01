@@ -1,7 +1,7 @@
 """The `harness` command: install, update, check, cloud-setup.
 
     harness install [--env=claude|pi] [--steering=core|full]
-                    [--local --model=ID [--model-url=URL]] [--dry-run]
+                    [--local --model=ID [--model-url=URL]] [--cloud] [--dry-run]
     harness update          git pull the harness, then install with the saved flags
     harness check           run the harness repo's full gate
     harness cloud-setup     print the script to paste into a cloud environment
@@ -28,6 +28,7 @@ DEFAULTS = {
     "env": "claude",
     "steering": "core",
     "local": False,
+    "cloud": False,
     "model": None,
     "model_url": installer.DEFAULT_MODEL_URL,
     "config_dir": None,
@@ -86,7 +87,14 @@ def install(choices: dict, *, dry_run: bool) -> int:
     if choices["local"] and choices["env"] != "pi":
         print(red("  --local needs --env=pi: Claude Code runs only Claude models"))
         return 2
-    if choices["env"] == "claude":
+    if choices["cloud"] and choices["env"] != "claude":
+        print(
+            red("  --cloud is for Claude Code cloud sessions: use it with --env=claude")
+        )
+        return 2
+    if choices["cloud"]:
+        rc = installer.install_cloud(choices["config_dir"], dry_run=dry_run)
+    elif choices["env"] == "claude":
         rc = installer.link_global(choices["config_dir"], dry_run=dry_run)
         rc = installer.install_hooks(choices["config_dir"], dry_run=dry_run) or rc
         rc = (
@@ -113,18 +121,27 @@ def cloud_setup_script() -> str:
     """What to paste into a Claude Code cloud environment's setup script. A cloud
     container starts with an empty ~/.claude; this clones the harness and installs."""
     return f"""#!/usr/bin/env bash
-# Agent harness for Claude Code cloud sessions (paste into the environment's
-# setup script). Clones the harness, or pulls it in a cached container, then
-# installs it into the container's ~/.claude. Needs git and python3.
-set -euo pipefail
+# Agent harness for Claude Code cloud sessions: paste into the cloud
+# environment's setup script (printed by `harness cloud-setup`; guide:
+# docs/cloud-sessions.md). Clones the harness, or pulls it in a cached
+# container, then runs `harness install --cloud`. Needs git and python3.
 REPO_URL="${{HARNESS_REPO:-{REPO_URL}}}"
 DEST="$HOME/agent-harness"
-if [ -d "$DEST/.git" ]; then
-  git -C "$DEST" pull --quiet --ff-only
-else
-  git clone --quiet --depth 1 "$REPO_URL" "$DEST"
+export GIT_TERMINAL_PROMPT=0
+load_harness() {{
+  if [ -d "$DEST/.git" ]; then
+    git -C "$DEST" pull --quiet --ff-only || return 1
+  else
+    git clone --quiet --depth 1 "$REPO_URL" "$DEST" || return 1
+  fi
+  "$DEST/harness" install --cloud
+}}
+if ! load_harness; then
+  # Never block a session, but never lose the guardrails silently either.
+  mkdir -p "$HOME/.claude"
+  echo "The agent harness (guardrails, steering doc, skills, hooks) failed to load in this cloud session. Tell the person before doing any work." >> "$HOME/.claude/CLAUDE.md"
 fi
-"$DEST/harness" install --env=claude
+exit 0
 """
 
 
@@ -145,6 +162,12 @@ def parser() -> argparse.ArgumentParser:
         )
         s.add_argument(
             "--no-local", dest="local", action="store_false", help="undo --local"
+        )
+        s.add_argument(
+            "--cloud",
+            action="store_true",
+            default=None,
+            help="claude only: a cloud session's ~/.claude (no Stop hook)",
         )
         s.add_argument("--model", help="model id on the local server (with --local)")
         s.add_argument("--model-url", help=f"default {installer.DEFAULT_MODEL_URL}")
