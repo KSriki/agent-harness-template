@@ -20,6 +20,10 @@ git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
 # later: `harness update` (git pull + re-install with the flags you used)
 ```
 
+**Cloud sessions, only if you use them** (claude.ai/code, mobile, routines; local and
+worktree sessions in the app don't need this), once per claude.ai account: `harness cloud-setup | pbcopy`, then
+paste into your cloud environment's setup script. Steps: [`SETUP.md`](./SETUP.md) Quickstart.
+
 **Once per project (optional)** — nothing from the harness is copied in. Write a
 short `AGENTS.md` with the project's commands and gotchas (Claude Code's `/init`
 drafts one), and copy `gates/gate.sh.template` to `.claude/gate.sh` to gate it.

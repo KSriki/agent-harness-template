@@ -27,10 +27,19 @@ flowchart LR
 
 ## Set it up
 
-1. At claude.ai/code, open the environment your sessions use. In a project: **Project settings**,
-   then **Environment**, then the gear beside the environment.
-2. Paste the script below into **Setup script** and save. `harness cloud-setup` prints the
-   same script, so you can copy it from a terminal too.
+Once per claude.ai account: the script is saved in a **cloud environment** there,
+and every cloud session that uses the environment runs it when it starts. You don't
+paste it per session or per machine, and `harness install` can't do it for you,
+because the setting lives in your account, not on your machine.
+
+1. Copy the script with `harness cloud-setup | pbcopy` (it only prints the script), or
+   from the block below. Then at claude.ai/code, on the new-session screen, click the
+   environment selector (the first control under the message box; it likely says
+   **Default**). Hover your environment's row and click its settings icon. No
+   environment yet? **New environment**. Project threads use the environment set in the
+   project's settings instead.
+2. Open **Setup script**, paste it, and click **Save changes** (or **Add environment**
+   for a new one).
 3. Start a **new** session. Sessions that are already open don't get it.
 4. Check it. Ask the new session: "Without changing anything, tell me whether the guardrails and
    steering doc are loaded, whether you have the `tdd` and `run-tests` skills, and which hooks
@@ -90,7 +99,10 @@ use `harness install --env=claude` in the script instead of `--cloud`, and add t
 - **The script follows `main`.** Whatever is merged here runs in every cloud session that uses the
   environment, so review changes to `harness`, `installer/` and `gates/` with that in mind.
 - **The script itself rarely changes:** what it installs comes from `main`. If it does change
-  (the CHANGELOG will say so), paste the new one from `harness cloud-setup` into the environment.
+  (the CHANGELOG will say so), paste the new one from `harness cloud-setup` into the environment,
+  or ask a cloud session that uses the environment to update its setup script (it shows the
+  edit on a card; accepting saves it). `/remote-env` in the CLI only picks the default
+  environment; it can't edit one.
 
 ## When something is wrong
 
