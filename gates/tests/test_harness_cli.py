@@ -133,13 +133,12 @@ def test_shell_entry_point_works_through_a_symlink(home):
     assert "# Pi runtime rules" in (home / "pi/AGENTS.md").read_text()
 
 
-def test_cloud_setup_script_clones_then_pulls_and_installs(tmp_path):
-    """Run the printed script against a stand-in harness repo whose `harness`
-    records how it was called."""
+def stub_repo(tmp_path, exit_code=0):
+    """A stand-in harness repo whose `harness` records how it was called."""
     src = tmp_path / "src"
     src.mkdir()
     stub = src / "harness"
-    stub.write_text('#!/bin/sh\necho "$@" >> "$HOME/calls"\n')
+    stub.write_text(f'#!/bin/sh\necho "$@" >> "$HOME/calls"\nexit {exit_code}\n')
     stub.chmod(0o755)
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(src)]
     subprocess.run([*git, "init", "-q"], check=True)
@@ -147,22 +146,103 @@ def test_cloud_setup_script_clones_then_pulls_and_installs(tmp_path):
     subprocess.run([*git, "commit", "-qm", "stub"], check=True)
     script = tmp_path / "setup.sh"
     script.write_text(cli.cloud_setup_script())
+    (tmp_path / "home").mkdir()
     env = {
         **os.environ,
         "HOME": str(tmp_path / "home"),
         "HARNESS_REPO": f"file://{src}",
     }
-    (tmp_path / "home").mkdir()
+    return script, env
+
+
+def run_script(script, env):
+    return subprocess.run(
+        ["bash", str(script)], env=env, capture_output=True, text=True
+    )
+
+
+def test_cloud_setup_script_clones_then_pulls_and_installs(tmp_path):
+    script, env = stub_repo(tmp_path)
     for _ in range(2):  # fresh container, then a cached one
-        r = subprocess.run(
-            ["bash", str(script)], env=env, capture_output=True, text=True
-        )
+        r = run_script(script, env)
         assert r.returncode == 0, r.stdout + r.stderr
-    assert (tmp_path / "home/calls").read_text().splitlines() == [
-        "install --env=claude"
-    ] * 2
+    assert (tmp_path / "home/calls").read_text().splitlines() == ["install --cloud"] * 2
+    assert not (tmp_path / "home/.claude/CLAUDE.md").exists()
+
+
+def test_cloud_setup_failure_warns_but_never_blocks(tmp_path):
+    """A failed install must not stop the session from starting, and must not
+    lose the guardrails silently: the session is told to warn the person."""
+    script, env = stub_repo(tmp_path, exit_code=1)
+    r = run_script(script, env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "failed to load" in (tmp_path / "home/.claude/CLAUDE.md").read_text()
+
+
+def cloud_dir(home):
+    """A cloud container's ~/.claude: the platform's own file in skills/ and an
+    empty agents/ folder already there."""
+    c = home / "claude"
+    (c / "skills/platform-skill").mkdir(parents=True)
+    (c / "skills/platform-skill/SKILL.md").write_text("theirs")
+    (c / "agents").mkdir()
+    return c
+
+
+def test_cloud_install_links_each_skill_and_gates(home):
+    c = cloud_dir(home)
+    assert cli.main(["install", "--cloud", f"--config-dir={c}"]) == 0
+    assert (c / "skills/platform-skill/SKILL.md").read_text() == "theirs"
+    assert (c / "skills/tdd").resolve() == REPO / "skills/tdd"
+    assert not (c / "skills/_TEMPLATE").exists()
+    assert (c / "agents").resolve() == REPO / "agents"
+    assert (c / "gates").resolve() == REPO / "gates"
+    assert (c / "harness").resolve() == REPO
+    assert "guardrails.md" in (c / "CLAUDE.md").read_text()
+    hooks = json.loads((c / "settings.json").read_text())["hooks"]
+    assert set(hooks) == {"PreToolUse", "PostToolUse"}  # no full gate in the cloud
+
+
+def test_cloud_hooks_find_the_gates(home):
+    """The hooks locate gates/ beside the skills path at fire time. With skills/
+    a real folder in the cloud, that only works through the gates link."""
+    c = cloud_dir(home)
+    assert cli.main(["install", "--cloud", f"--config-dir={c}"]) == 0
+    hooks = json.loads((c / "settings.json").read_text())["hooks"]
+    cmd = hooks["PostToolUse"][0]["hooks"][0]["command"]
+    probe = cmd.replace('exec "$d" fast; exit 0', "echo found; exit 0")
+    r = subprocess.run(
+        ["sh", "-c", probe],
+        env={**os.environ, "CLAUDE_CONFIG_DIR": str(c)},
+        capture_output=True,
+        text=True,
+    )
+    assert r.stdout.strip() == "found"
+
+
+def test_cloud_install_drops_an_old_stop_gate_and_reruns_cleanly(home):
+    c = cloud_dir(home)
+    mine = {"hooks": [{"type": "command", "command": "echo bye"}]}
+    old_gate = {"hooks": [{"type": "command", "command": "x/gate-dispatch.sh full"}]}
+    (c / "settings.json").write_text(json.dumps({"hooks": {"Stop": [mine, old_gate]}}))
+    assert cli.main(["install", "--cloud", f"--config-dir={c}"]) == 0
+    first = (c / "settings.json").read_text()
+    assert json.loads(first)["hooks"]["Stop"] == [mine]
+    assert cli.main(["install", "--cloud", f"--config-dir={c}"]) == 0
+    assert (c / "settings.json").read_text() == first
+
+
+def test_cloud_needs_claude(home):
+    assert pi(home, "--cloud") == 2 and not (home / "pi").exists()
 
 
 def test_cloud_setup_command_prints_the_script(capsys):
     assert cli.main(["cloud-setup"]) == 0
     assert capsys.readouterr().out == cli.cloud_setup_script()
+
+
+def test_cloud_guide_shows_the_script_harness_prints():
+    """docs/cloud-sessions.md is what people paste from; it must not drift from
+    `harness cloud-setup`."""
+    guide = (REPO / "docs/cloud-sessions.md").read_text()
+    assert f"```bash\n{cli.cloud_setup_script()}```" in guide

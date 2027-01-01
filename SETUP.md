@@ -8,8 +8,8 @@ work is in `installer/`, Python stdlib only).
 1. **New machine** → §0: clone to `~/agent-harness`, run `./harness install`,
    restart Claude Code. Every project on the machine now has the rules, skills
    and agents. **Want the latest later?** `harness update`.
-2. **Cloud sessions** → §0 "Cloud sessions": paste `harness cloud-setup`'s output
-   into the cloud environment once.
+2. **Cloud sessions** → [`docs/cloud-sessions.md`](docs/cloud-sessions.md): paste
+   `harness cloud-setup`'s output into the cloud environment once.
 3. **Local or air-gapped models** → §0 "Pi": `harness install --env=pi --local`.
 4. **Starting a project** → §1: a short `AGENTS.md` with the project's commands,
    and the gate (`.claude/gate.sh`). Nothing from the harness is copied in.
@@ -32,6 +32,7 @@ git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
 | `--env` | `claude`, `pi` | `claude` | Which agent runtime gets the harness |
 | `--steering` | `core`, `full` | `core` | How much of the steering doc a runtime with a copied rules file gets (Pi). Claude Code always imports the whole doc |
 | `--local` | flag (`--no-local` undoes it) | off | Pi only: a local model server (`--model=ID`, `--model-url=URL`), web-only skills left out |
+| `--cloud` | flag | off | Claude only: a cloud session's `~/.claude` (see [`docs/cloud-sessions.md`](docs/cloud-sessions.md)). The pasted setup script passes it |
 | `--dry-run` | flag | off | Show the changes, write nothing |
 | `--config-dir`, `--pi-dir` | path | `~/.claude`, `~/.pi/agent` | Install somewhere else |
 
@@ -48,7 +49,8 @@ a file that isn't already the harness's:
   needs none. A flag given again replaces its saved value.
 
 **Cloud sessions** don't see your `~/.claude`. They load the harness through an environment setup
-script instead: `docs/cloud-sessions.md`.
+script that runs `harness install --cloud`; `harness cloud-setup` prints it. Guide:
+[`docs/cloud-sessions.md`](docs/cloud-sessions.md).
 
 ### Updating a machine (the pull-through model)
 
@@ -90,27 +92,6 @@ just changed.
 > merge + `git pull`, i.e. through review. Check which clone is live with
 > `readlink ~/.claude/skills`; re-point by removing the three links and
 > running `harness install` from the right clone.
-
-### Cloud sessions (Claude Code on the web, desktop "run in the cloud")
-
-A cloud session starts from a fresh clone of the **project**. Your Mac's
-`~/.claude` does not come along, so without this step cloud sessions run with
-**no guardrails, no steering doc, and no harness skills or agents**. Only files
-committed in the project itself load there.
-
-**Once per cloud environment:** run `harness cloud-setup` and paste what it prints
-into the environment's setup script on claude.ai. It clones the harness into the
-container's `~/agent-harness` (or pulls it) and runs `harness install --env=claude`.
-It needs only `git` and `python3`.
-
-- **Updates lag.** The platform caches the setup result for about two days, so a
-  harness change reaches cloud sessions up to two days after it lands on `main`.
-- **It runs as root**, before the session starts. It runs only the harness's own
-  code, but review what you merge to `main` with that in mind.
-- **Network:** the container must reach `github.com`. If the environment's network
-  is restricted, allow it there.
-- **Verify once:** start a cloud session in any project and ask it to add the
-  `leftpad` package. It should refuse under guardrail 3 and ask you first.
 
 ### Pi (pi.dev): local and air-gapped models
 

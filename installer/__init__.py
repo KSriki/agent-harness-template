@@ -93,7 +93,9 @@ def link_global(config_dir: str | None = None, *, dry_run: bool = False) -> int:
     return 0
 
 
-def install_hooks(config_dir: str | None = None, *, dry_run: bool = False) -> int:
+def install_hooks(
+    config_dir: str | None = None, *, full_gate: bool = True, dry_run: bool = False
+) -> int:
     """Merge the gate hooks (gates/settings-hooks.json) into the global Claude
     settings: PreToolUse guard (pre_tool_guard.py) + PostToolUse fast + Stop full. No path is baked in: the hook command resolves the harness at
     runtime via the ~/.claude/skills symlink (created by --link-global), so the
@@ -102,6 +104,10 @@ def install_hooks(config_dir: str | None = None, *, dry_run: bool = False) -> in
     The hooks fire in every project but act only where the project has opted in
     with .claude/gate.sh — global enforcement, per-project contract. Idempotent
     per hook (an existing machine gains only what it lacks); backs up settings.json.
+
+    full_gate=False (cloud sessions) leaves out the Stop hook, and removes one an
+    earlier install added: the full gate can need services a cloud session doesn't
+    run, such as a database, and would fail every turn. CI runs it there.
     """
     src = REPO
     dispatch = src / "gates" / "gate-dispatch.sh"
@@ -128,7 +134,7 @@ def install_hooks(config_dir: str | None = None, *, dry_run: bool = False) -> in
     if not dispatch.exists():
         print(red("  gates/gate-dispatch.sh not found — is this the harness repo?"))
         return 1
-    if not (target / "skills").is_symlink():
+    if not (target / "skills").is_symlink() and not (target / "gates").exists():
         print(
             yellow(
                 f"  note: {target / 'skills'} is not a symlink yet — hooks will no-op "
@@ -186,13 +192,24 @@ def install_hooks(config_dir: str | None = None, *, dry_run: bool = False) -> in
             },
         ),
     ]
+    removed = ""
+    if not full_gate:
+        wanted = [w for w in wanted if w[0] != "Stop"]
+        stop = hooks.get("Stop", [])
+        keep = [e for e in stop if "gate-dispatch.sh" not in json.dumps(e)]
+        if len(keep) != len(stop):
+            removed = "removed the Stop gate"
+            if keep:
+                hooks["Stop"] = keep
+            else:
+                hooks.pop("Stop")
     missing = [(ev, entry) for ev, marker, entry in wanted if not present(ev, marker)]
-    if not missing:
+    if not missing and not removed:
         print(f"  {green('✓')} gate hooks already installed — nothing to do")
         return 0
     for event, entry in missing:
         hooks.setdefault(event, []).append(entry)
-    added = " · ".join(ev for ev, _ in missing)
+    added = " · ".join([ev for ev, _ in missing] + ([removed] if removed else []))
 
     if dry_run:
         print(yellow(f"  --dry-run: would add {added} hook(s). Nothing written."))
@@ -265,6 +282,55 @@ def install_global_claude(
     if not (target / "harness").exists():
         print(yellow("  ! ~/.claude/harness is missing — run --link-global too"))
     return 0
+
+
+# ── Cloud sessions ────────────────────────────────────────────────────────────
+
+
+def _link(link: Path, to: Path, *, dry_run: bool) -> bool:
+    """Link `link` → `to`. An empty folder in the way is replaced; anything else
+    that isn't already this link is left alone (False)."""
+    if link.is_symlink() and os.path.realpath(link) == os.path.realpath(to):
+        return True
+    if link.is_dir() and not link.is_symlink() and not any(link.iterdir()):
+        if dry_run:
+            print(f"  · would replace empty {link} with a link → {to}")
+            return True
+        link.rmdir()
+    elif link.exists() or link.is_symlink():
+        print(yellow(f"  ! {link} exists and is not this harness's — left as-is"))
+        return False
+    if dry_run:
+        print(f"  · would link {link} → {to}")
+        return True
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(to)
+    print(f"  {green('✓')} linked {link.name}")
+    return True
+
+
+def install_cloud(config_dir: str | None = None, *, dry_run: bool = False) -> int:
+    """Install into a Claude Code cloud session's ~/.claude, which differs from a
+    machine's in three ways: the platform keeps its own files in skills/ (so each
+    skill is linked, not the folder); the hooks find gates/ beside skills/ (so
+    gates/ gets its own link); and there is no Stop hook (see install_hooks)."""
+    target = Path(
+        config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or (Path.home() / ".claude")
+    ).expanduser()
+    rule("Link harness → cloud session Claude config")
+    print(dim(f"  target: {target}"))
+    ok = all(
+        [
+            _link(target / "harness", REPO, dry_run=dry_run),
+            _link(target / "agents", REPO / "agents", dry_run=dry_run),
+            _link(target / "gates", REPO / "gates", dry_run=dry_run),
+        ]
+    )
+    if not (target / "skills").is_symlink():
+        _link_skills(REPO, target / "skills", dry_run=dry_run)
+    rc = install_global_claude(config_dir, dry_run=dry_run)
+    rc = install_hooks(config_dir, full_gate=False, dry_run=dry_run) or rc
+    return rc or (0 if ok else 1)
 
 
 # ── Runtime adapters (runtimes without @-imports get a generated copy) ───────

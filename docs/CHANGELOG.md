@@ -21,11 +21,15 @@
     blocks written by `init.py` are still recognized, so no second block is added.
   - Tests: `gates/tests/test_harness_cli.py` (13); the install tests now import
     `installer`; `test_makefile.py` removed. The gate measures `installer` coverage.
-- **Cloud sessions get the harness** (MINOR): `harness cloud-setup` prints a script
-  to paste into a Claude Code cloud environment's setup script. It clones the
-  harness (or pulls it in a cached container) and runs `harness install
-  --env=claude`. Cloud containers start with an empty `~/.claude`, so before this
-  they ran with no guardrails or steering. SETUP.md §0 "Cloud sessions".
+- **Cloud setup moves into `harness install --cloud`** (MINOR; the paste-in script
+  changes, so paste the new one from `harness cloud-setup` into the environment).
+  The script in `docs/cloud-sessions.md` (2026-12-31 (e)) called `init.py`, which
+  is gone; its cloud-specific steps are now the installer's `--cloud` mode, with
+  tests: one link per skill (the platform keeps its own files in `skills/`), a
+  `~/.claude/gates` link so the hooks find the gates, and no Stop hook (an old one
+  is removed). The script only clones or pulls, runs `harness install --cloud`,
+  and on failure tells the session to warn the person without blocking it.
+  `harness cloud-setup` prints it; the guide shows the same text.
 - **KB note: cap failing-test output, deferred** (PATCH): §0.9.8 records when a
   test-log digest pays off and why it isn't adopted yet.
 - **Steering core markers** (PATCH, steering 1.1.1): `<!-- core -->` blocks mark the

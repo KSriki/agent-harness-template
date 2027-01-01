@@ -1,6 +1,6 @@
 # The harness in Claude Code cloud sessions
 
-On your own machine, `make install` links the harness into `~/.claude`. A cloud session
+On your own machine, `harness install` links the harness into `~/.claude`. A cloud session
 doesn't have your `~/.claude`, so without the script below it starts with no guardrails,
 steering doc, skills, agents or hooks. The script rebuilds the same paths when a new cloud
 session starts, so projects don't need their own copies.
@@ -29,7 +29,8 @@ flowchart LR
 
 1. At claude.ai/code, open the environment your sessions use. In a project: **Project settings**,
    then **Environment**, then the gear beside the environment.
-2. Paste the script below into **Setup script** and save.
+2. Paste the script below into **Setup script** and save. `harness cloud-setup` prints the
+   same script, so you can copy it from a terminal too.
 3. Start a **new** session. Sessions that are already open don't get it.
 4. Check it. Ask the new session: "Without changing anything, tell me whether the guardrails and
    steering doc are loaded, whether you have the `tdd` and `run-tests` skills, and which hooks
@@ -38,67 +39,48 @@ flowchart LR
 ## The script
 
 ```bash
-#!/bin/bash
-# Load KSriki/agent-harness-template in cloud sessions, with the same
-# ~/.claude paths as on the Mac: harness, skills, agents, CLAUDE.md, hooks.
-C="$HOME/.claude"
-H="$HOME/.agent-harness"
+#!/usr/bin/env bash
+# Agent harness for Claude Code cloud sessions: paste into the cloud
+# environment's setup script (printed by `harness cloud-setup`; guide:
+# docs/cloud-sessions.md). Clones the harness, or pulls it in a cached
+# container, then runs `harness install --cloud`. Needs git and python3.
+REPO_URL="${HARNESS_REPO:-https://github.com/KSriki/agent-harness-template.git}"
+DEST="$HOME/agent-harness"
 export GIT_TERMINAL_PROMPT=0
-mkdir -p "$C/skills"
 load_harness() {
-  if [ -d "$H/.git" ]; then
-    git -C "$H" pull -q --ff-only || return 1
+  if [ -d "$DEST/.git" ]; then
+    git -C "$DEST" pull --quiet --ff-only || return 1
   else
-    git clone -q --depth 1 https://github.com/KSriki/agent-harness-template "$H" || return 1
+    git clone --quiet --depth 1 "$REPO_URL" "$DEST" || return 1
   fi
-  ln -sfn "$H" "$C/harness" || return 1
-  # Cloud sessions keep their own files in skills/, so link each skill, not the folder.
-  for s in "$H"/skills/*/; do
-    n=$(basename "$s")
-    [ "$n" = _TEMPLATE ] && continue
-    [ -e "$C/skills/$n" ] && [ ! -L "$C/skills/$n" ] && continue
-    ln -sfn "$H/skills/$n" "$C/skills/$n" || return 1
-  done
-  rmdir "$C/agents" 2>/dev/null
-  ln -sfn "$H/agents" "$C/agents" || return 1
-  # Adds the guardrails and steering doc imports to ~/.claude/CLAUDE.md.
-  python3 "$H/init.py" --global-claude || return 1
-  # Hooks look for gates/ beside skills/, and skills/ is a real folder here.
-  ln -sfn "$H/gates" "$C/gates" || return 1
-  python3 "$H/init.py" --install-hooks || return 1
-  # No Stop hook: it runs the full gate, which needs a database. CI runs that.
-  python3 - "$C/settings.json" <<'PY'
-import json, sys
-p = sys.argv[1]
-d = json.load(open(p))
-stop = d.get("hooks", {}).get("Stop", [])
-keep = [h for h in stop if "gate-dispatch.sh" not in json.dumps(h)]
-if keep:
-    d["hooks"]["Stop"] = keep
-else:
-    d.get("hooks", {}).pop("Stop", None)
-json.dump(d, open(p, "w"), indent=2)
-PY
+  "$DEST/harness" install --cloud
 }
 if ! load_harness; then
   # Never block a session, but never lose the guardrails silently either.
-  echo "The agent harness (guardrails, steering doc, skills, hooks) failed to load in this cloud session. Tell the person before doing any work." >> "$C/CLAUDE.md"
+  mkdir -p "$HOME/.claude"
+  echo "The agent harness (guardrails, steering doc, skills, hooks) failed to load in this cloud session. Tell the person before doing any work." >> "$HOME/.claude/CLAUDE.md"
 fi
 exit 0
 ```
 
+All the cloud-specific work is in `harness install --cloud`, the same installer your
+machine uses, so it's covered by the harness's tests
+(`gates/tests/test_harness_cli.py`). The script only fetches the harness and reports
+a failure.
+
 ## What's different from your machine
 
-| | Your machine (`make install`) | Cloud (this script) |
+| | Your machine (`harness install`) | Cloud (`harness install --cloud`) |
 |---|---|---|
-| Skills | One link for the whole folder | One link per skill, because the cloud puts its own files in `~/.claude/skills`. `init.py --link-global` leaves an existing folder alone, so it would skip them |
-| Hooks' path | Found through the `skills` link | Needs the extra `~/.claude/gates` link, or every hook silently does nothing |
+| Skills | One link for the whole folder | One link per skill, because the cloud puts its own files in `~/.claude/skills`. A link for the whole folder would be skipped there |
+| Hooks' path | Found through the `skills` link | An extra `~/.claude/gates` link, or every hook silently does nothing |
 | Command guard (before a command) | Yes | Yes |
 | Fast gate (after an edit) | Yes | Yes |
-| Full gate (when a turn ends) | Yes | **No.** It can need services a cloud session doesn't have running, such as a database, and would then fail every turn. CI runs it on the PR |
+| Full gate (when a turn ends) | Yes | **No.** It can need services a cloud session doesn't have running, such as a database, and would then fail every turn. CI runs it on the PR. A Stop gate hook from an earlier install is removed |
 
-To get the full gate in the cloud as well, start the services it needs in the session, then remove
-the `python3 - "$C/settings.json"` block from the script.
+To get the full gate in the cloud as well, start the services it needs in the session, then
+use `harness install --env=claude` in the script instead of `--cloud`, and add the
+`~/.claude/gates` link yourself.
 
 ## Updating
 
@@ -106,8 +88,9 @@ the `python3 - "$C/settings.json"` block from the script.
   is saved and reused for roughly two days. Saving a changed script refreshes it straight away, and
   so a small edit, such as to a comment, forces an update.
 - **The script follows `main`.** Whatever is merged here runs in every cloud session that uses the
-  environment, so review changes to `init.py` and `gates/` with that in mind.
-- **If you change the script, change it in both places:** here and in the environment.
+  environment, so review changes to `harness`, `installer/` and `gates/` with that in mind.
+- **The script itself rarely changes:** what it installs comes from `main`. If it does change
+  (the CHANGELOG will say so), paste the new one from `harness cloud-setup` into the environment.
 
 ## When something is wrong
 
@@ -115,7 +98,7 @@ the `python3 - "$C/settings.json"` block from the script.
 |---|---|---|
 | The session says the harness failed to load | The clone or a link failed. The script lets the session start and leaves that warning | Check that github.com is allowed in the environment's network access. Save the script again to clear the saved result, then start a new session |
 | No skills or guardrails, and no warning | The session is older than the script, or uses another environment | Start a new session in the right environment |
-| Hooks are listed but never act | `~/.claude/gates` is missing | Use the current script |
+| Hooks are listed but never act | `~/.claude/gates` is missing | Use the current script (`harness cloud-setup`) |
 
 Claude Code's own documentation:
 [cloud environments](https://code.claude.com/docs/en/cloud-environments) ·
