@@ -34,6 +34,7 @@ different mechanisms.** Confusing them is the #1 way this setup silently fails.
 | `multi-agent-orchestration.md` | **On-demand** | Via the `orchestrate-agents` skill |
 | `agents/work-types.md` | **On-demand** | Universal work classification — read by entry points (orchestrator step 2, main thread) at classify time |
 | `workflows.md` | **On-demand** | Diagrams of the common paths (spine, feature, bug, architecture, testing) — pictures over the canonical files |
+| `cloud-sessions.md` | **Reference-only** | Human guide: the setup script that loads the harness in Claude Code cloud sessions |
 | `evals.md` | **On-demand** | Human manual for the eval runner (`evals/`) — agents route via the `eval-harness` skill |
 | `agent-loop-lessons.md` | **Reference-only** | Fast loop + constrained sandbox beats the software factory; the four moves, applied to this harness, with proposed (not applied) skill changes |
 | `architecture-patterns-FULL-KB.md` | **Reference-only** | Opened at a cited § — never read whole |
