@@ -1,5 +1,51 @@
 # Context Changelog
 
+## 2027-01-01
+
+- **One install command: `harness`** (MAJOR for installs; human decision: "one
+  command set, split by job and flags", then "retire the scripts"). `init.py`,
+  `install.sh` and the `Makefile` are gone.
+  - `harness install [--env=claude|pi] [--steering=core|full] [--local --model=ID
+    [--model-url=URL]] [--dry-run]`, `harness update` (git pull, then install with
+    the saved flags), `harness check` (the full gate), `harness cloud-setup`
+    (prints the cloud environment script). Flags are saved in
+    `~/.config/agent-harness/install.json`; a flag given again replaces its value.
+  - `harness` is a short shell script; the work is in `installer/` (Python stdlib:
+    it merges JSON settings, which shell can't do without adding `jq`). Install
+    links `~/.local/bin/harness`, leaving a foreign file there alone.
+  - Retired: the per-project wizard (`python3 init.py`) and `install.sh`, which
+    copied the agent layer into a project. Projects get everything from the
+    machine install and write only a short `AGENTS.md`; SETUP.md §1 is now that
+    checklist. `home-repo` copies `skills/` and `agents/` by hand instead.
+  - The import block marker in `~/.claude/CLAUDE.md` now says `(harness install)`;
+    blocks written by `init.py` are still recognized, so no second block is added.
+  - Tests: `gates/tests/test_harness_cli.py` (13); the install tests now import
+    `installer`; `test_makefile.py` removed. The gate measures `installer` coverage.
+- **Cloud sessions get the harness** (MINOR): `harness cloud-setup` prints a script
+  to paste into a Claude Code cloud environment's setup script. It clones the
+  harness (or pulls it in a cached container) and runs `harness install
+  --env=claude`. Cloud containers start with an empty `~/.claude`, so before this
+  they ran with no guardrails or steering. SETUP.md §0 "Cloud sessions".
+- **KB note: cap failing-test output, deferred** (PATCH): §0.9.8 records when a
+  test-log digest pays off and why it isn't adopted yet.
+- **Steering core markers** (PATCH, steering 1.1.1): `<!-- core -->` blocks mark the
+  sections every task needs (strictness + priority order, §1–§3, §10–§11, ~2k
+  tokens). Runtimes without `@`-imports (Pi) copy in only the core by default;
+  Claude Code still loads the whole doc. No rule text changed. New `harness_lint`
+  check `check_steering_core`: markers balanced, required sections present.
+- **Pi runtime** (MINOR): `harness install --env=pi` installs the harness into Pi
+  (pi.dev), the first non-Claude runtime. Pi has no `@`-imports, so the
+  guardrails, the steering doc (`--steering=core`, the default, or `full`) and the
+  Pi-only rules `docs/runtimes/pi.md` are copied into a marked block in
+  `~/.pi/agent/AGENTS.md`, replaced on each run, HTML comments stripped; each
+  skill is linked into `~/.pi/agent/skills/`. `--local --model=ID` adds a `local`
+  provider (any OpenAI-compatible server, Ollama's URL by default) to
+  `models.json`, makes it Pi's default in `settings.json` (other entries kept; a
+  file that isn't valid JSON is left alone), and leaves out `debug-research`, the
+  one skill that needs the web. Tests: `gates/tests/test_pi_install.py`,
+  `test_harness_cli.py`. SETUP.md §0 "Pi". Not yet: the ask-ahead prompts, the
+  small eval set.
+
 ## 2026-12-31 (e)
 
 - **Guide for Claude Code cloud sessions** (MINOR): NEW `docs/cloud-sessions.md` holds the

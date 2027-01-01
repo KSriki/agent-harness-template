@@ -23,11 +23,11 @@ Claude tries to stop ─▶ Stop hook ────────▶ gate-dispatch.
 ```
 
 - **Global hook, per-project contract.** The hook is installed once per machine
-  (`python3 init.py --install-hooks`) and fires in *every* project — but it only
+  (`harness install`) and fires in *every* project — but it only
   acts where the project has opted in by defining `.claude/gate.sh`. Different
   stacks, one convention.
 - **No baked-in paths.** The hook command resolves the harness at fire time via
-  the `~/.claude/skills` symlink (from `init.py --link-global`), so the same
+  the `~/.claude/skills` symlink (from `harness install`), so the same
   `settings.json` works on any machine — clone the harness anywhere, link once,
   done. No link (or no dispatch script) → silent no-op.
 - **The Stop hook blocks "I'm done" on a red gate** (exit 2 feeds the failures back
@@ -81,12 +81,12 @@ is a dependency decision (guardrail 3).
   full gate from CI on the PR.
 - `gate.sh.template` — copy to `<project>/.claude/gate.sh`, fill the 〈slots〉, `chmod +x`.
   **This one file is the single source of truth for "done"** — hooks and CI both run it.
-- `settings-hooks.json` — the snippet `init.py --install-hooks` merges into
+- `settings-hooks.json` — the snippet `harness install` merges into
   `~/.claude/settings.json` (kept here as reviewable documentation).
 - `github-actions-gate.yml` — Layer 3 template. Copy to
   `<project>/.github/workflows/gate.yml`, fill the setup slot. Then enable **branch
   protection** requiring the `gate` check — that's the step that makes red-means-no-merge physics.
-- `global-CLAUDE.md` — the machine-wide baseline (`init.py --global-claude`). The
+- `global-CLAUDE.md` — the machine-wide baseline (`harness install`). The
   installer appends an @-import block that loads `docs/guardrails.md` + the steering
   doc in every session, through the `~/.claude/harness` link.
 

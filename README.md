@@ -15,14 +15,15 @@ Copilot, or anything that reads repo context can consume it.
 
 ```bash
 git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
-cd ~/agent-harness && make install    # = python3 init.py --link-global --install-hooks --global-claude
+~/agent-harness/harness install       # --env=pi for Pi, --local for local models; harness --help
 # restart Claude Code — every project on this machine now has the suite
+# later: `harness update` (git pull + re-install with the flags you used)
 ```
 
-**Once per project** — inside the project, in Claude Code, say
-*"set up the agent harness here."* It scaffolds `AGENTS.md` (guardrails + your
-commands), the quality gate, and the CI file. Non-Claude tools: `python3 init.py`
-is the interactive fallback.
+**Once per project (optional)** — nothing from the harness is copied in. Write a
+short `AGENTS.md` with the project's commands and gotchas (Claude Code's `/init`
+drafts one), and copy `gates/gate.sh.template` to `.claude/gate.sh` to gate it.
+See [`SETUP.md`](./SETUP.md) §1.
 
 **Daily** — just say what you want; skill routing does the rest. "Grill me about
 this idea" → "write the PRD" → "break it into tickets" → "build ticket N".
@@ -72,7 +73,7 @@ architecture decision, testing/gate): [`docs/workflows.md`](./docs/workflows.md)
 | `agents/` | Subagent definitions: implementers, reviewers, orchestrator, researchers |
 | `gates/` | The enforcement layer: hook dispatch, gate template, CI workflow |
 | `orchestrator_engine/` | Deterministic run layer for multi-agent builds (state, budget, telemetry) |
-| `init.py` / `install.sh` | Machine bootstrap + project install |
+| `harness` / `installer/` | The one install command (`harness install · update · check · cloud-setup`) and the code behind it |
 
 ## The rules that don't bend
 

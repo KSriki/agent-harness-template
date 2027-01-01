@@ -1,0 +1,20 @@
+#!/usr/bin/env sh
+# harness — the one command for installing and updating the agent harness.
+#
+#   harness install [--env=claude|pi] [--steering=core|full] [--local --model=ID]
+#   harness update | check | cloud-setup        (harness --help for the rest)
+#
+# The work is in installer/ (Python, stdlib only): it merges JSON settings and
+# parses the steering markers, which shell can't do without adding jq.
+set -e
+self="$0"
+# Follow symlinks (e.g. ~/.local/bin/harness) back to the clone.
+while [ -h "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in
+    /*) self="$target" ;;
+    *) self="$(dirname "$self")/$target" ;;
+  esac
+done
+dir="$(cd "$(dirname "$self")" && pwd)"
+PYTHONPATH="$dir${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m installer "$@"

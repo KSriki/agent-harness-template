@@ -23,7 +23,7 @@ the steering doc, skills, or subagent definitions (AGENTS.md guardrail 6).
 | Make CI enforce the gate | copy `gates/github-actions-gate.yml` → `.github/workflows/gate.yml` + branch protection |
 | Add / edit / prune a skill or subagent | `evolve-harness` (the gate) + `writing-for-agents` (the craft) |
 | Change guardrails or the steering doc | human-only edit — draft via `evolve-harness`, never auto-applied |
-| Use the harness in a new project | Nothing required: it's global. To gate the project, copy `gates/gate.sh.template` → `.claude/gate.sh`. For a per-project `AGENTS.md`: `bash install.sh <project>` |
+| Use the harness in a new project | Nothing required: it's global. To gate the project, copy `gates/gate.sh.template` → `.claude/gate.sh`. For a per-project `AGENTS.md`: `SETUP.md` §1 |
 | New machine install / symlinks / hooks | `SETUP.md` §0 · `HARNESS.md` "How to use it" |
 | Understand why it's built this way | `ARCHITECTURE.md` |
 

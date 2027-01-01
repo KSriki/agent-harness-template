@@ -1,81 +1,64 @@
-# SETUP — instantiating this into a real repo
+# SETUP — installing the harness and starting a project
 
-**Three journeys, pick yours:**
+One command does every install: **`harness`** (a shell script in this repo; the
+work is in `installer/`, Python stdlib only).
 
-1. **New machine** → §0 "global toolkit": clone to `~/agent-harness`, then
-   `make install` + restart. Done — every project sees the suite.
-   **Already installed and want the latest?** → `make update` in the clone
-   (`git pull`, then a re-run of the idempotent install).
-2. **New / existing project** → §0 install paths, then §1 wizard (`python3 init.py`) or
-   `bash install.sh <project>` → fill Commands → §3
-   security → §6 verify it actually loads.
-3. **Many repos, one team** → the `home-repo` skill: one repo that holds the
-   shared skills + settings (via `install.sh`) and points at the rest; agents
-   run from it. Stacks on §0's per-machine link, doesn't replace it.
-4. **Daily use** → you don't read this file; see "How to use it" in
-   [`HARNESS.md`](./HARNESS.md) — say what you want, the routing does the rest.
+**Pick your journey:**
 
-Work top to bottom for journey 2. Should take ~20 minutes. **Steps 1–3 are the
-ones that matter; the rest is optional polish.**
+1. **New machine** → §0: clone to `~/agent-harness`, run `./harness install`,
+   restart Claude Code. Every project on the machine now has the rules, skills
+   and agents. **Want the latest later?** `harness update`.
+2. **Cloud sessions** → §0 "Cloud sessions": paste `harness cloud-setup`'s output
+   into the cloud environment once.
+3. **Local or air-gapped models** → §0 "Pi": `harness install --env=pi --local`.
+4. **Starting a project** → §1: a short `AGENTS.md` with the project's commands,
+   and the gate (`.claude/gate.sh`). Nothing from the harness is copied in.
+5. **Many repos, one team** → the `home-repo` skill.
+6. **Daily use** → you don't read this file; see "How to use it" in
+   [`HARNESS.md`](./HARNESS.md).
 
 ---
 
-## 0. Getting it into a project (you don't "fork" it)
-
-You own this repo, so a GitHub fork-to-your-own-account won't work — and you don't
-need one.
-
-- **Plug-and-play (recommended — from a local clone of this harness):**
-  `bash install.sh /path/to/your-project` — copies the whole agent layer in, wires
-  `.claude/` for native discovery, appends the one `.gitignore` line, and **will not
-  clobber an `AGENTS.md`/`CLAUDE.md` you've already filled** (`--force` to overwrite).
-  It deliberately does **not** fill your project context — that's `init.py` / the SDLC
-  skills. Works for a brand-new folder or an existing codebase. (macOS/Linux.)
-- **New project:** mark this repo as a **Template repository** (*Settings → General →
-  ✅ Template repository*), then click **"Use this template" → Create a new repository**
-  for each project. One click, clean history — better than a downloaded zip (a zip is
-  a snapshot with no git history).
-- **Existing codebase (add the harness to code you already have):** copy the agent
-  layer in — `npx degit KSriki/agent-harness-template tmp`, then copy
-  `AGENTS.md CLAUDE.md docs/ skills/ agents/ init.py evals/` across (or the `cp -r` in §1).
-
-Then open the project in Claude Code and run `python3 init.py` (§1).
-
-### Or: your skills in EVERY project on a machine (global toolkit)
-
-The options above put the harness *in a repo*. If instead you want your skills +
-subagents available in **every** project — your personal toolkit, reproducible on a
-new machine — symlink them into your global Claude config **once per machine**:
+## 0. Install on a machine
 
 ```bash
-git clone <your-harness-repo> ~/agent-harness    # once per machine
-cd ~/agent-harness && python3 init.py --link-global
+git clone https://github.com/KSriki/agent-harness-template.git ~/agent-harness
+~/agent-harness/harness install          # --dry-run first to preview
+# restart Claude Code — every project on this machine now has the harness
 ```
 
-- Symlinks `skills/` + `agents/` → `~/.claude/`; live in every project after you
-  restart Claude Code. New skills you add to the repo appear automatically (linked,
-  not copied). Override the location with `--config-dir <path>` or `$CLAUDE_CONFIG_DIR`.
-- Re-runnable and safe: it won't clobber an existing real `~/.claude/skills` dir.
-- **Add `--global-claude` and the guardrails + steering doc load everywhere too.** It
-  links `~/.claude/harness` → this clone and appends an @-import block to
-  `~/.claude/CLAUDE.md` (your own lines are kept; a `.bak` is written). Projects carry
-  no copy of either file.
-- Per-project context is optional. If a project wants it, run `bash install.sh <project>`
-  or `python3 init.py` from the clone. Nothing in the harness requires a per-project config
-  doc.
+| Flag | Values | Default | Effect |
+|---|---|---|---|
+| `--env` | `claude`, `pi` | `claude` | Which agent runtime gets the harness |
+| `--steering` | `core`, `full` | `core` | How much of the steering doc a runtime with a copied rules file gets (Pi). Claude Code always imports the whole doc |
+| `--local` | flag (`--no-local` undoes it) | off | Pi only: a local model server (`--model=ID`, `--model-url=URL`), web-only skills left out |
+| `--dry-run` | flag | off | Show the changes, write nothing |
+| `--config-dir`, `--pi-dir` | path | `~/.claude`, `~/.pi/agent` | Install somewhere else |
+
+What `harness install --env=claude` does, all re-runnable and never clobbering
+a file that isn't already the harness's:
+
+- Links `~/.claude/skills`, `~/.claude/agents` and `~/.claude/harness` into the
+  clone, so skills and agents load in every project and new ones appear on pull.
+- Merges the gate hooks into `~/.claude/settings.json` (your other settings kept).
+- Appends an import block to `~/.claude/CLAUDE.md` that loads the guardrails and
+  the steering doc in every session (your own lines kept; a `.bak` is written).
+- Links `~/.local/bin/harness`, so `harness` works from any directory.
+- Saves your flags to `~/.config/agent-harness/install.json`, so `harness update`
+  needs none. A flag given again replaces its saved value.
 
 **Cloud sessions** don't see your `~/.claude`. They load the harness through an environment setup
 script instead: `docs/cloud-sessions.md`.
 
 ### Updating a machine (the pull-through model)
 
-Because `--link-global` makes **directory symlinks** (`~/.claude/skills` and
+Because `harness install` makes **directory symlinks** (`~/.claude/skills` and
 `~/.claude/agents` point *into your clone*), and the gate hooks resolve
 `gates/gate-dispatch.sh` **through the skills symlink at fire time**, updating
 an installed machine is:
 
 ```bash
-cd ~/agent-harness && git checkout main && make update   # git pull + idempotent re-install
+harness update   # git pull in ~/agent-harness + re-install with your saved flags
 ```
 
 …and you're done for almost everything. What updates when:
@@ -85,7 +68,7 @@ cd ~/agent-harness && git checkout main && make update   # git pull + idempotent
 | Skills (`skills/`) | ✅ automatically (symlinked) | never |
 | Subagents (`agents/`) | ✅ automatically (symlinked) | never |
 | Gate logic (`gates/gate-dispatch.sh`, `gates/pre_tool_guard.py`) | ✅ automatically (resolved through the symlink at runtime) | never |
-| Hook **definitions** in `~/.claude/settings.json` | ❌ (merged copy) | re-run `python3 init.py --install-hooks` only when a release changes the hook JSON itself (the CHANGELOG will say so) |
+| Hook **definitions** in `~/.claude/settings.json` | ❌ (merged copy) | `harness update` re-merges it (only matters when a release changes the hook JSON; the CHANGELOG says so) |
 | Guardrails + steering doc (`docs/guardrails.md`, `docs/engineering-steering-doc.md`) | ✅ automatically (@-imported through `~/.claude/harness`) | never |
 | Machine-wide `CLAUDE.md` itself | ❌ (your file; the import block is appended once) | only if you want the template's baseline lines |
 | **Per-project** files (`AGENTS.md`, `.claude/gate.sh`, CI workflow) | ❌ (committed in each project) | update per project, per PR. A project that still has its own copy of the guardrails or steering doc: delete the copy; it now loads twice |
@@ -105,20 +88,78 @@ just changed.
 > the harness in a separate dev clone. Then an experiment in the dev repo can
 > never go live machine-wide by accident — changes reach the install only via
 > merge + `git pull`, i.e. through review. Check which clone is live with
-> `readlink ~/.claude/skills`; re-point by removing the two symlinks and
-> re-running `python3 init.py --link-global` from the right clone.
+> `readlink ~/.claude/skills`; re-point by removing the three links and
+> running `harness install` from the right clone.
+
+### Cloud sessions (Claude Code on the web, desktop "run in the cloud")
+
+A cloud session starts from a fresh clone of the **project**. Your Mac's
+`~/.claude` does not come along, so without this step cloud sessions run with
+**no guardrails, no steering doc, and no harness skills or agents**. Only files
+committed in the project itself load there.
+
+**Once per cloud environment:** run `harness cloud-setup` and paste what it prints
+into the environment's setup script on claude.ai. It clones the harness into the
+container's `~/agent-harness` (or pulls it) and runs `harness install --env=claude`.
+It needs only `git` and `python3`.
+
+- **Updates lag.** The platform caches the setup result for about two days, so a
+  harness change reaches cloud sessions up to two days after it lands on `main`.
+- **It runs as root**, before the session starts. It runs only the harness's own
+  code, but review what you merge to `main` with that in mind.
+- **Network:** the container must reach `github.com`. If the environment's network
+  is restricted, allow it there.
+- **Verify once:** start a cloud session in any project and ask it to add the
+  `leftpad` package. It should refuse under guardrail 3 and ask you first.
+
+### Pi (pi.dev): local and air-gapped models
+
+Claude Code runs only Claude models, so local models (Ollama, llama.cpp, your own
+endpoint) run through [Pi](https://pi.dev/) instead. Pi reads `AGENTS.md` and
+skills but has no `@`-imports and no subagents.
+
+1. **Install Pi yourself** (the harness never installs it, guardrail 3). Use only
+   the `@earendil-works` package, at the current version (0.79.0 or later): the
+   old `@mariozechner/pi-coding-agent` name is deprecated and has unfixed CVEs.
+   Needs Node.js 22.19+.
+   ```bash
+   npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+   ```
+2. **Install the harness into Pi:**
+   ```bash
+   harness install --env=pi                    # steering core (~3.1k tokens)
+   harness install --env=pi --steering=full    # whole steering doc (~5.3k tokens)
+   ```
+   This writes a marked block into `~/.pi/agent/AGENTS.md`: the guardrails, the
+   steering doc (core or full), and [`docs/runtimes/pi.md`](docs/runtimes/pi.md).
+   Lines you wrote outside the block are kept (first run backs the file up to
+   `AGENTS.md.bak`). Each skill is linked into `~/.pi/agent/skills/`. The rules
+   are a **copy**; `harness update` regenerates them after harness changes.
+3. **Point Pi at your model** with `--local`:
+   ```bash
+   harness install --env=pi --local --model=qwen2.5-coder:7b
+   harness install --env=pi --local --model=my-model --model-url=http://gpu-box:8000/v1
+   ```
+   This adds a `local` provider to `~/.pi/agent/models.json` (any server with an
+   OpenAI-compatible API: Ollama, llama.cpp, vLLM, your own endpoint; Ollama's
+   `http://localhost:11434/v1` is the default), makes it Pi's default model in
+   `settings.json` (your other entries kept), and leaves out `debug-research`,
+   the one skill that needs the web.
+4. **Air-gapped:** run Pi with `PI_OFFLINE=1` (stops the version check and the
+   model catalog refresh), decline the first-run analytics prompt, and don't use
+   `/share`, bug reports, the Radius gateway, or provider logins. From a source
+   scan of 1.12.0, those are Pi's only calls off the machine when the model is
+   local. Confirm with one run under a network monitor before relying on it.
+
+`--steering=core|full` applies to any runtime that gets a copied rules file. Claude
+Code always loads the whole doc through its import (cached after the first turn).
 
 ### Enforcement — hooks + CI (the layer that isn't prose)
 
-Context guides; **gates enforce** (see `gates/README.md` for the full model):
-
-```bash
-python3 init.py --install-hooks     # once per machine: PreToolUse guard (every project) +
-                                    # PostToolUse (lint, fast) + Stop (full gate:
-                                    # lint·types·tests·coverage) — the gate hooks no-op
-                                    # until a project defines .claude/gate.sh
-python3 init.py --global-claude     # guardrails + steering imports in ~/.claude/CLAUDE.md (needs --link-global)
-```
+Context guides; **gates enforce** (see `gates/README.md` for the full model).
+`harness install` already merged the hooks: a PreToolUse guard in every project,
+plus PostToolUse (lint, fast) and Stop (the full gate: lint · types · tests ·
+coverage), which no-op until a project defines `.claude/gate.sh`.
 
 Per project, the only file the gate needs is `.claude/gate.sh` (the single source
 of truth for "done": the hooks and CI both run it). Copy `gates/gate.sh.template` and
@@ -129,62 +170,32 @@ file, is what makes "PRs do not merge on red" un-bypassable.
 
 ### How Claude Code actually loads this (the part that silently fails if it's wrong)
 
-Claude Code auto-loads **only `CLAUDE.md`** at the repo root, and it natively
-discovers skills/subagents **only under `.claude/`**. This template wires both — but
-know the mechanism, because a broken wire fails *silently*:
-
-| What has to load | Mechanism (already wired) | If it's missing… |
+| What has to load | Mechanism | If it's missing… |
 |---|---|---|
-| `AGENTS.md` — commands, layout, **guardrails**, steering doc — into every-turn context | `CLAUDE.md` is `@AGENTS.md` (an **@import**, not a link; imports chain up to 4 hops, so the steering doc comes too) | **Nothing loads. The guardrails are decorative.** The #1 silent failure. |
-| Skills auto-trigger; subagents are invokable | `.claude/skills` + `.claude/agents` are **symlinks** into the top-level `skills/`/`agents/` dirs | Skills load only if the model happens to Read the file; **subagents don't work at all** |
+| Guardrails + steering doc, every session | `~/.claude/CLAUDE.md` @-imports them through the `~/.claude/harness` link | **The guardrails are decorative.** Check: `grep harness ~/.claude/CLAUDE.md` |
+| Skills auto-trigger; subagents invokable | `~/.claude/skills` and `~/.claude/agents` link into the clone | Skills load only if the model happens to read the file; **subagents don't work at all** |
+| A project's own commands and gotchas | The project's `CLAUDE.md` (`@AGENTS.md` if it keeps an `AGENTS.md` for other tools) | The agent guesses your commands |
 
-The canonical files stay at the **top level** (portable to Cursor/Copilot, which read
-`AGENTS.md` directly). The `.claude/` symlinks are what let Claude Code's *native*
-discovery see them. `init.py` (re)creates the symlinks; they're committed, survive
-`cp -R` and "Use this template", and resolve on macOS/Linux.
-
-> `_TEMPLATE` will appear as a discoverable skill — harmless (its description is
-> obviously meta); delete it in a fork if you'd rather it didn't show up.
->
-> **Windows:** symlinks need Developer Mode / admin. If they don't resolve, enable
-> that, or replace `.claude/skills` and `.claude/agents` with real copies of the dirs.
+**Windows:** symlinks need Developer Mode / admin.
 
 ---
 
-## 1. Copy in, then run the wizard
+## 1. Starting a project
 
-```bash
-# from your new repo root
-cp -r /path/to/this-template/. .
+Nothing from the harness is copied in: the rules, skills and agents come from the
+machine install. A project needs only what's true about *it*:
 
-python3 init.py            # interactive: detects your stack, fills AGENTS.md
-python3 init.py --dry-run  # preview, writes nothing
-```
+- [ ] **`AGENTS.md` (or `CLAUDE.md`) with the Commands table**: build, test,
+      lint, run. **If these are wrong, the agent invents something worse.** Claude
+      Code's `/init` drafts one; check every command it proposes.
+- [ ] **Gotchas**: the tribal knowledge that costs an hour to rediscover. Never
+      invented: add each one when you watch someone fall in the hole.
+- [ ] Optional: what the system is, the stack, the architecture rung, repo-specific
+      rules. **Delete headings you don't fill**: an empty heading is worse than none.
+- [ ] **The gate**: copy `gates/gate.sh.template` to `.claude/gate.sh` and fill in
+      the commands (see "Enforcement" above).
 
-`init.py` sniffs `pyproject.toml` / `package.json` / `go.mod` / `docker-compose.yml`,
-**proposes** the commands, and you accept with Enter or override. It backs up to
-`AGENTS.md.bak` and refuses to clobber an already-filled file without `--force`.
-
-> **It will NOT invent your Gotchas or Repo-specific rules.** Those are the
-> highest-value sections in `AGENTS.md` precisely because they're **true** — a
-> wizard that fabricates plausible-sounding gotchas makes the file actively
-> harmful. They're left as marked TODOs. **Fill them in as you learn them.**
-
-Anything left over: **`grep -rn '〈' .` finds every remaining slot.**
-
-**Do these two first — they carry most of the value:**
-
-- [ ] **`AGENTS.md` → Commands table.** The build/test/lint/run commands for
-      *this* repo. **If these are wrong, the agent invents something worse.**
-      This is the single highest-leverage thing in the repo.
-- [ ] **`AGENTS.md` → Gotchas.** The tribal knowledge that costs an agent (or a new
-      hire) an hour to rediscover. Add to this every time you watch one fall in a hole.
-
-Then:
-
-- [ ] `AGENTS.md` → What this is · Stack · Architecture rung · Layout · Repo-specific rules
-- [ ] **Delete sections that don't apply.** An empty heading is *worse* than no
-      heading — the model will try to honor it.
+Keep it short: every line loads into every session in that project.
 
 ---
 

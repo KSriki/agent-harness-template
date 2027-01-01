@@ -29,7 +29,7 @@ done
 ruff format --check .
 python3 gates/secret_scan.py --all
 "$PY" -m pytest orchestrator_engine/tests evals/tests harness_lint/tests gates/tests -q \
-    --cov=orchestrator_engine --cov=evals --cov=harness_lint --cov=gates \
+    --cov=orchestrator_engine --cov=evals --cov=harness_lint --cov=gates --cov=installer \
     --cov-fail-under=80 --cov-report=term:skip-covered
 
 [ "$MODE" = "full" ] && exit 0

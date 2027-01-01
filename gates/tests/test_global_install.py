@@ -1,16 +1,13 @@
-"""init.py --link-global / --global-claude: every project imports the harness's
+"""harness install (links + global CLAUDE.md): every project imports the harness's
 guardrails + steering doc from the install clone, through ~/.claude/harness."""
 
-import importlib.util
 import os
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("harness_init_global", REPO / "init.py")
-init = importlib.util.module_from_spec(spec)
-sys.modules[spec.name] = init
-spec.loader.exec_module(init)
+sys.path.insert(0, str(REPO))
+import installer as init  # noqa: E402
 
 IMPORTED = ("docs/guardrails.md", "docs/engineering-steering-doc.md")
 
@@ -75,3 +72,13 @@ def test_global_claude_dry_run_writes_nothing(tmp_path):
     assert init.install_global_claude(str(tmp_path), dry_run=True) == 0
     assert (tmp_path / "CLAUDE.md").read_text() == "# mine\n"
     assert not (tmp_path / "CLAUDE.md.bak").exists()
+
+
+def test_block_written_under_the_old_marker_is_not_appended_again(tmp_path):
+    """Machines installed by init.py carry the old marker wording; the rename to
+    `harness install` must not add a second import block there."""
+    old = "<!-- BEGIN agent-harness imports (init.py --global-claude) -->"
+    (tmp_path / "CLAUDE.md").write_text(f"mine\n{old}\n@x\n{init.IMPORT_END}\n")
+    before = (tmp_path / "CLAUDE.md").read_text()
+    assert init.install_global_claude(str(tmp_path)) == 0
+    assert (tmp_path / "CLAUDE.md").read_text() == before

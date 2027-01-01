@@ -30,7 +30,7 @@
 **The guardrails and the steering doc load machine-wide, not from this file.**
 `~/.claude/CLAUDE.md` @-imports `docs/guardrails.md` and
 `docs/engineering-steering-doc.md` from the install clone through the
-`~/.claude/harness` link (`python3 init.py --link-global --global-claude`), so every
+`~/.claude/harness` link (`harness install`), so every
 project on the machine gets the same, current copy and no project carries its own.
 If your tool doesn't load `~/.claude/CLAUDE.md` (Cursor, Codex, …), read those two
 files before your first change.
