@@ -64,6 +64,9 @@ cd ~/agent-harness && python3 init.py --link-global
   or `python3 init.py` from the clone. Nothing in the harness requires a per-project config
   doc.
 
+**Cloud sessions** don't see your `~/.claude`. They load the harness through an environment setup
+script instead: `docs/cloud-sessions.md`.
+
 ### Updating a machine (the pull-through model)
 
 Because `--link-global` makes **directory symlinks** (`~/.claude/skills` and

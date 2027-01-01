@@ -1,5 +1,12 @@
 # Context Changelog
 
+## 2026-12-31 (e)
+
+- **Guide for Claude Code cloud sessions** (MINOR): NEW `docs/cloud-sessions.md` holds the
+  environment setup script that loads guardrails, steering, skills, agents, the PreToolUse
+  guard and the fast gate in cloud sessions, which don't see a machine's `~/.claude`. The
+  Stop hook is left out there (human decision); CI runs the full gate. `SETUP.md` links it.
+
 ## 2026-12-31 (d)
 
 - **Skills and agents read harness docs through the install link** (PATCH):
