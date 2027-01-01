@@ -17,4 +17,11 @@ while [ -h "$self" ]; do
   esac
 done
 dir="$(cd "$(dirname "$self")" && pwd)"
-PYTHONPATH="$dir${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m installer "$@"
+# Run the installer beside this script. Not `python3 -m installer`: that puts
+# the current directory first on the import path, so running from inside any
+# folder with an installer/ (another checkout) would run that one instead.
+HARNESS_DIR="$dir" exec python3 -c '
+import os, runpy, sys
+sys.path[0] = os.environ["HARNESS_DIR"]
+runpy.run_module("installer", run_name="__main__", alter_sys=True)
+' "$@"

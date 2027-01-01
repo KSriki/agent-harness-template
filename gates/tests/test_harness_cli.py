@@ -246,3 +246,22 @@ def test_cloud_guide_shows_the_script_harness_prints():
     `harness cloud-setup`."""
     guide = (REPO / "docs/cloud-sessions.md").read_text()
     assert f"```bash\n{cli.cloud_setup_script()}```" in guide
+
+
+def test_shell_entry_point_ignores_an_installer_in_the_current_dir(home):
+    """`harness` must run the installer beside the script, not one that happens
+    to sit in the directory it's run from (e.g. another harness checkout)."""
+    decoy = home / "work/installer"
+    decoy.mkdir(parents=True)
+    (decoy / "__init__.py").write_text("raise SystemExit('decoy installer ran')")
+    (decoy / "__main__.py").write_text("raise SystemExit('decoy installer ran')")
+    env = {**os.environ, "HARNESS_STATE": str(home / "s.json")}
+    r = subprocess.run(
+        [str(REPO / "harness"), "install", "--env=pi", f"--pi-dir={home / 'pi'}"],
+        cwd=decoy.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "decoy" not in r.stderr
